@@ -87,12 +87,15 @@ class SpringTank
         pending_ = t;
     }
     int Type() const { return pending_; }
+    /** empty the springs: same 20 ms fade-out / zero / fade-in as a voice
+     *  change */
+    void Clear() { clear_ = true; }
 
     /** mono-ish stereo in (summed, like a real pan), stereo out */
     void Process(float inL, float inR, float& outL, float& outR)
     {
         /* voice change: fade out, swap + clear, fade in (20 ms each) */
-        if(pending_ != type_)
+        if(pending_ != type_ || clear_)
         {
             fade_ -= kFadeK;
             if(fade_ <= 0.f)
@@ -103,6 +106,7 @@ class SpringTank
                 for(int i = 0; i < kLines; i++)
                     fb_[i] = 0.f;
                 Apply(pending_);
+                clear_ = false;
             }
         }
         else if(fade_ < 1.f)
@@ -198,6 +202,7 @@ class SpringTank
     float     sr_ = 48000.f;
     Voice     v_{};
     int       type_ = -1, pending_ = SPRING_DUB;
+    bool      clear_ = false;
     float     fade_ = 0.f;
     float     ap_[kLines][kMaxAp][kMaxK];
     float     dly_[kLines][kDlyLen];

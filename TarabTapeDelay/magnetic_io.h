@@ -7,7 +7,9 @@
  *
  *  OutputStage — gen~ 'outputStageAndSaturation' ('1x') + 'add_fix':
  *      stereo width on the wet -> bass/treble shelves (bqShelfCoeffs.js, with
- *      shelf corners that move with Character) -> parabolic dry/wet
+ *      shelf corners that move with Character) -> DJ filter (panel
+ *      addition, not in Magnetic; replaces the treble knob, so the treble
+ *      shelf sits at 0 dB) -> parabolic dry/wet
  *      crossfade -> Character gain trim -> final saturator (tanh for
  *      Lo-Fi/201, polysat for Old/Dark) -> DC blocks.
  */
@@ -69,19 +71,22 @@ class OutputStage
     void Init(float sr)
     {
         sr_ = sr;
-        SetParams(0.5f, 0.5f, 0.25f, 0.f, 0.f, 0.615385f, false);
+        SetParams(0.5f, 0.5f, 0.25f, 0.f, 0.5f, 0.615385f, false);
     }
 
-    /** mix 0..1, width 0..1, character 0..1, bass/treble dB (-15..15),
-     *  intensity 0..1, poly: final saturator = polysat (Old/Dark) */
+    /** mix 0..1, width 0..1, character 0..1, bass dB (-15..15),
+     *  filter 0..1 (DJ filter: below 0.5 low-pass, above high-pass, 0.5
+     *  bypass), intensity 0..1, poly: final saturator = polysat (Old/Dark).
+     *  Call once per block. */
     void SetParams(float mix,
                    float width,
                    float character,
                    float bass_db,
-                   float treble_db,
+                   float filter,
                    float intensity,
                    bool  poly)
     {
+        const float treble_db = 0.f; /* the treble knob is now the DJ filter */
         mix_       = mix;
         /* width (gen smpsmooth .9995, here per block) -> rotation */
         width_ += (width - width_) * 0.008f;
@@ -100,6 +105,28 @@ class OutputStage
             hs_[c].SetHighShelf(hs_f, treble_db, sr_);
         }
         biq_comp_t_ = dbtoa(clampf(1.5f - 0.5f * (bass_db + treble_db), -4.f, 1.f));
+
+        /* DJ filter on the wet path: noon = bypass (a 2 % dead zone),
+         * left sweeps a low-pass 20 kHz -> 80 Hz, right a high-pass
+         * 20 Hz -> 7 kHz, with resonance rising as it goes deeper. LP and
+         * HP run in series all the time, so crossing noon never switches
+         * a filter in or out; each one blends in from exactly 0 over the
+         * first eighth of its side, so noon is bit-exact dry. Cutoffs glide
+         * in the log domain (~3 ms) so knob noise can't zipper. */
+        const float dead = 0.02f;
+        float lx = clampf((0.5f - dead - filter) / (0.5f - dead), 0.f, 1.f);
+        float hx = clampf((filter - 0.5f - dead) / (0.5f - dead), 0.f, 1.f);
+        float lp_t = 20000.f * powf(80.f / 20000.f, lx);
+        float hp_t = 20.f * powf(7000.f / 20.f, hx);
+        lp_fc_ *= powf(lp_t / lp_fc_, 0.03f);
+        hp_fc_ *= powf(hp_t / hp_fc_, 0.03f);
+        lp_amt_ += (fminf(lx * 8.f, 1.f) - lp_amt_) * 0.03f;
+        hp_amt_ += (fminf(hx * 8.f, 1.f) - hp_amt_) * 0.03f;
+        for(int c = 0; c < 2; c++)
+        {
+            djlp_[c].Set(lp_fc_, 0.707f + 0.5f * lx, sr_);
+            djhp_[c].Set(hp_fc_, 0.707f + 0.5f * hx, sr_);
+        }
         comp_t_     = dbtoa(0.0017824f - character * 1.10744f);
         inten_t_    = dbtoa(intensity); /* 'miniscule push for 1x' */
     }
@@ -126,6 +153,11 @@ class OutputStage
         for(int c = 0; c < 2; c++)
         {
             float shelved = hs_[c].Process(ls_[c].Process(sw[c])) * biq_comp_;
+            float lp, hp, unused;
+            djlp_[c].Process(shelved, lp, unused);
+            shelved += (lp - shelved) * lp_amt_;
+            djhp_[c].Process(shelved, unused, hp);
+            shelved += (hp - shelved) * hp_amt_;
             float m       = dry[c] * x1 + shelved * x2;
             float pre     = dc1_[c].Process(m * comp_);
             float v       = clampf(pre * od, -4.f, 4.f);
@@ -145,6 +177,8 @@ class OutputStage
     RSmooth   mix_rs_;
     BiquadDf1 ls_[2], hs_[2];
     DcBlock   dc1_[2], dc2_[2], dc3_[2];
+    Svf2      djlp_[2], djhp_[2];
+    float     lp_fc_ = 20000.f, hp_fc_ = 20.f, lp_amt_ = 0.f, hp_amt_ = 0.f;
 };
 
 } // namespace tarab

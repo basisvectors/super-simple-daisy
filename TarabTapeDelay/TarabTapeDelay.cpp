@@ -14,7 +14,8 @@
  *  VERB  Reverb level (off..+15 dB)    Tape noise / hiss      (50 %)
  *  SIZE  MODE SELECTOR 1..12           Style: Lo-Fi/201/Old/Dark (201)
  *        1-4 heads only, 5-11 heads + spring, 12 spring only
- *  LPF   Treble -15..+15 dB (noon 0)   Bass -15..+15 dB       (noon 0)
+ *  LPF   DJ filter: left = low-pass,   Bass -15..+15 dB       (noon 0)
+ *        right = high-pass, noon off
  *
  *  Every base knob has its CV jack (summed, clamped). Shift values are
  *  knob-only. Knobs never jump when you switch layers: a parked value
@@ -23,6 +24,8 @@
  *  Button A  tap       Hold on/off (latched — the infinite tape loop)
  *            press+hold Hold while held (momentary; >400 ms)
  *  Button B  tap       Reverse on/off
+ *            double-tap CLEAR: empties the tape loop and the springs (a
+ *                      reset for built-up feedback; ~0.35 s, state LED on)
  *            hold+turn shift layer (above); no tap action fires
  *            hold 0.8 s, release: Spring type Dub > Dark > Metal > Shiny
  *                      (state LED goes solid when it's armed)
@@ -150,7 +153,7 @@ bool a_down = false, a_was_latched = false;
 uint32_t a_press_ms = 0;
 
 bool     b_down = false, b_shifted = false, b_long_done = false;
-uint32_t b_press_ms = 0;
+uint32_t b_press_ms = 0, last_tap_ms = 0;
 
 bool reverse_on = false;
 int  spring_type = SPRING_DUB;
@@ -183,6 +186,7 @@ constexpr float kGateDebounceMs = 3.f;
 constexpr float kKnobPickup     = 0.02f;
 constexpr uint32_t kTapMs       = 400;
 constexpr uint32_t kSpringHoldMs = 800;
+constexpr uint32_t kDoubleTapMs  = 400; /* B release-to-release window */
 
 float GetClockDivisor(float knob)
 {
@@ -237,8 +241,20 @@ void AudioCallback(AudioHandle::InputBuffer in, AudioHandle::OutputBuffer out, s
                 spring_type = (spring_type + 1) % NUM_SPRINGS;
                 StartBlinks(spring_type + 1, now);
             }
+            else if(last_tap_ms != 0 && now - last_tap_ms < kDoubleTapMs)
+            {
+                /* double-tap: undo the first tap's reverse toggle, then
+                 * clear. Single taps stay instant (no waiting to see if a
+                 * second one comes). */
+                reverse_on  = !reverse_on;
+                machine.Clear();
+                last_tap_ms = now - kDoubleTapMs; /* a third tap is a new tap */
+            }
             else
-                reverse_on = !reverse_on;
+            {
+                reverse_on  = !reverse_on;
+                last_tap_ms = now;
+            }
         }
         b_down = false;
     }
@@ -369,7 +385,7 @@ void AudioCallback(AudioHandle::InputBuffer in, AudioHandle::OutputBuffer out, s
     }
     mp.mode      = mode;
     mp.style     = style;
-    mp.treble_db = (base(LPF) - 0.5f) * 30.f;
+    mp.filter    = base(LPF);
     mp.input     = sh[MIX] * 2.f;
     mp.wow       = sh[TIME];
     mp.character = sh[FBK];
@@ -406,6 +422,8 @@ void AudioCallback(AudioHandle::InputBuffer in, AudioHandle::OutputBuffer out, s
     }
     else if((int32_t)(wink_until - now) > 0)
         state = !state;
+    if(machine.Clearing())
+        state = true;
     panel.SetLedFreeze(state);
 #if TARAB_CPU_LOG
     cpu.OnBlockEnd();

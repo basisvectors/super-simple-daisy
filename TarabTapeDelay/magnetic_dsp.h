@@ -272,6 +272,32 @@ struct BiquadDf1
     }
 };
 
+/** 2-pole state-variable filter (Zavalishin TPT form), LP and HP outputs.
+ *  Not part of Magnetic: it drives the panel's DJ filter. Coefficients are
+ *  set per block; the state stays continuous when they change. */
+struct Svf2
+{
+    float a1 = 1.f, a2 = 0.f, a3 = 0.f, k = 1.414214f, ic1 = 0.f, ic2 = 0.f;
+    void  Set(float hz, float q, float sr)
+    {
+        float g = tanf(kPi * clampf(hz, 10.f, sr * 0.49f) / sr);
+        k       = 1.f / q;
+        a1      = 1.f / (1.f + g * (g + k));
+        a2      = g * a1;
+        a3      = g * a2;
+    }
+    void Process(float v0, float& lp, float& hp)
+    {
+        float v3 = v0 - ic2;
+        float v1 = a1 * ic1 + a2 * v3;
+        float v2 = ic2 + a2 * ic1 + a3 * v3;
+        ic1      = 2.f * v1 - ic1;
+        ic2      = 2.f * v2 - ic2;
+        lp       = v2;
+        hp       = v0 - k * v1 - v2;
+    }
+};
+
 /** gen mtof as used by bqShelfCoeffs.js */
 inline float mtof(float m) { return 440.f * expf(0.057762265f * (m - 69.f)); }
 

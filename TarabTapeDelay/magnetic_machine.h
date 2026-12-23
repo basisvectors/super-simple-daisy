@@ -43,7 +43,7 @@ struct MachineParams
     float character = 0.25f;     /**< Character 0..1 */
     float noise     = 50.f;      /**< Noise dial 0..100 */
     float bass_db   = 0.f;
-    float treble_db = 0.f;
+    float filter    = 0.5f; /**< DJ filter 0..1, 0.5 = off (panel addition) */
     float width     = 0.5f;
     int   spring    = SPRING_DUB;
     bool  hold      = false;
@@ -128,7 +128,7 @@ class MagneticMachine
                        p.width,
                        c,
                        p.bass_db,
-                       p.treble_db,
+                       p.filter,
                        is,
                        p.style == STYLE_OLD || p.style == STYLE_DARK);
     }
@@ -158,6 +158,14 @@ class MagneticMachine
     }
 
     float DelaySamps() const { return tape_->DelaySamps(); }
+
+    /** empty the tape loop and the springs (panel: double-tap B) */
+    void Clear()
+    {
+        tape_->Clear();
+        spring_.Clear();
+    }
+    bool Clearing() const { return tape_->Clearing(); }
 
   private:
     float         sr_   = 48000.f;

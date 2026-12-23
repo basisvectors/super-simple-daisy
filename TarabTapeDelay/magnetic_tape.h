@@ -231,9 +231,39 @@ class MagneticTape
         float M2    = munge_[(mw_ - kMunge2) & kMungeMask];
         mw_         = (mw_ + 1) & kMungeMask;
 
+        /* CLEAR (double-tap B): fade out, zero the tape in slices, fade in */
+        if(clr_state_ == 1)
+        {
+            clr_gain_ -= kClrFade;
+            if(clr_gain_ <= 0.f)
+            {
+                clr_gain_  = 0.f;
+                clr_pos_   = 0;
+                clr_state_ = 2;
+            }
+        }
+        else if(clr_state_ == 2)
+        {
+            memset(&tape_[0][clr_pos_], 0, kClrChunk * sizeof(float));
+            memset(&tape_[1][clr_pos_], 0, kClrChunk * sizeof(float));
+            fbL_ = fbR_ = 0.f;
+            clr_pos_ += kClrChunk;
+            if(clr_pos_ >= kTapeLen)
+                clr_state_ = 3;
+        }
+        else if(clr_state_ == 3)
+        {
+            clr_gain_ += kClrFade;
+            if(clr_gain_ >= 1.f)
+            {
+                clr_gain_  = 1.f;
+                clr_state_ = 0;
+            }
+        }
+
         /* INPUTS / FEEDBACK */
         float inL = InLeft * invhs, inR = InRight * invhs;
-        float wdL = fbL_ + inL, wdR = fbR_ + inR;
+        float wdL = (fbL_ + inL) * clr_gain_, wdR = (fbR_ + inR) * clr_gain_;
 
         /* SATURATION STAGE ('1x': Amix 1.001152, Cmix 0.988553) */
         float satL = Sat(nl_, wdL * 1.001152f * doppel_agc_);
@@ -364,12 +394,24 @@ class MagneticTape
         rfR       = rfR + (allR - rfR) * hs_;
         float fsL = oL + (rfL - oL) * revx_;
         float fsR = oR + (rfR - oR) * revx_;
-        fbL_      = Denorm(fsL * fbamp_);
-        fbR_      = Denorm(fsR * fbamp_);
+        fbL_      = Denorm(fsL * fbamp_ * clr_gain_);
+        fbR_      = Denorm(fsR * fbamp_ * clr_gain_);
 
-        outL = oL;
-        outR = oR;
+        outL = oL * clr_gain_;
+        outR = oR * clr_gain_;
     }
+
+    /** Wipe the whole tape (panel: double-tap B). Not in Magnetic. The
+     *  echoes and the record path fade out over ~5 ms, the tape is zeroed
+     *  kClrChunk samples per channel per sample (~0.34 s for all 4 MB, a
+     *  small steady cost instead of one huge memset in the callback), and
+     *  everything fades back in. Nothing is recorded while it runs. */
+    void Clear()
+    {
+        if(clr_state_ == 0)
+            clr_state_ = 1;
+    }
+    bool Clearing() const { return clr_state_ != 0; }
 
     /** loop phase 0..1 of head 1 (for LEDs / clock out) */
     float DelaySamps() const { return D_; }
@@ -582,6 +624,12 @@ class MagneticTape
 
     float wow_target_ = 0.f, wctrl_ = 0.f;
     float loop_ph_ = 0.f, reel_ph_ = 0.f, rev_ph_ = 0.f;
+
+    int   clr_state_ = 0, clr_pos_ = 0;
+    float clr_gain_  = 1.f;
+    static constexpr int   kClrChunk = 32;          /* samples/ch/sample */
+    static constexpr float kClrFade  = 1.f / 240.f; /* ~5 ms */
+    static_assert(kTapeLen % kClrChunk == 0, "clear slices must tile the tape");
 
     static constexpr float kRevK   = 1.f / 1250.f; /* ~26 ms reverse fade */
     static constexpr float kGainK  = 1.f / 720.f;  /* ~15 ms mode morph */
