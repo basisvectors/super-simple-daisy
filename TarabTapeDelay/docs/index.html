@@ -1,0 +1,812 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tarab Tape Delay</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Layout: a hardware manual. True-scale panel beside its control reference,
+   then the mode selector, the signal path, the port ledger and the test log. */
+:root {
+  --bg: #f1f2f0;
+  --surface: #fbfbfa;
+  --ink: #16181b;
+  --ink-2: #555b64;
+  --rule: #d8dbde;
+  --accent: #b26a0c;       /* Magnetic's amber: what is active / selected */
+  --accent-soft: #f3e3c9;
+  --good: #2f7a3b;
+  --bad: #b8321a;
+  --s-ref: #3d72b8;        /* chart: measured Magnetic IR */
+  --s-ours: #b26a0c;       /* chart: Tarab spring */
+  --font-display: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+  --font-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #131416; --surface: #1b1d20; --ink: #ebe9e3; --ink-2: #a2a7ae;
+    --rule: #2d3136; --accent: #d7962a; --accent-soft: #3a2c15;
+    --good: #63b56f; --bad: #ee6b50; --s-ref: #4f86d1; --s-ours: #c98500;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #131416; --surface: #1b1d20; --ink: #ebe9e3; --ink-2: #a2a7ae;
+  --rule: #2d3136; --accent: #d7962a; --accent-soft: #3a2c15;
+  --good: #63b56f; --bad: #ee6b50; --s-ref: #4f86d1; --s-ours: #c98500;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  background: var(--bg); color: var(--ink);
+  font: 16px/1.55 var(--font-body);
+  -webkit-font-smoothing: antialiased;
+}
+main { max-width: 1120px; margin: 0 auto; padding: 32px 20px 80px; display: grid; gap: 56px; }
+h1, h2, h3 { font-family: var(--font-display); font-weight: 600; letter-spacing: -0.01em; text-wrap: balance; margin: 0; }
+h1 { font-size: clamp(30px, 5vw, 44px); line-height: 1.1; }
+h2 { font-size: 22px; }
+h3 { font-size: 15px; text-transform: lowercase; color: var(--ink-2); font-weight: 500; }
+p { margin: 0; max-width: 68ch; }
+code, .mono { font-family: var(--font-display); font-size: 0.88em; }
+a { color: var(--accent); }
+section { display: grid; gap: 20px; }
+.lede { color: var(--ink-2); font-size: 18px; max-width: 62ch; }
+.card { background: var(--surface); border: 1px solid var(--rule); border-radius: 10px; padding: 20px; }
+
+/* header */
+header { display: grid; gap: 14px; }
+.kicker { font-family: var(--font-display); font-size: 13px; color: var(--ink-2); }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip {
+  display: inline-flex; align-items: center; gap: 6px;
+  font: 500 13px/1 var(--font-display); padding: 7px 10px;
+  border: 1px solid var(--rule); border-radius: 999px; background: var(--surface);
+}
+.chip .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ink-2); }
+.chip.ok .dot { background: var(--good); }
+.chip.todo .dot { background: transparent; border: 1.5px solid var(--ink-2); }
+
+/* flash meter */
+.meter { display: grid; gap: 6px; max-width: 520px; }
+.meter-bar { height: 10px; border-radius: 5px; background: var(--rule); overflow: hidden; }
+.meter-bar span { display: block; height: 100%; background: var(--accent); border-radius: 5px; }
+.meter small { color: var(--ink-2); font-family: var(--font-display); font-size: 12px; font-variant-numeric: tabular-nums; }
+
+/* panel + controls */
+.panel-grid { display: grid; grid-template-columns: minmax(220px, 300px) 1fr; gap: 28px; align-items: start; }
+.panel-wrap { position: sticky; top: 16px; display: grid; gap: 12px; justify-items: center; }
+#ssd-panel { width: 100%; max-width: 280px; height: auto; display: block; border-radius: 6px; box-shadow: 0 10px 30px rgba(0,0,0,.25); }
+#ssd-panel .knob g.ptr { transition: transform .35s ease; }
+#ssd-panel .ctl { cursor: pointer; }
+#ssd-panel .hl { fill: none; stroke: var(--accent); stroke-width: 0.9; opacity: 0; transition: opacity .15s; pointer-events: none; }
+#ssd-panel .hl.on { opacity: 1; }
+.seg { display: inline-flex; border: 1px solid var(--rule); border-radius: 8px; overflow: hidden; background: var(--surface); }
+.seg button {
+  font: 500 13px/1 var(--font-display); padding: 9px 12px; border: 0; background: transparent; color: var(--ink-2); cursor: pointer;
+}
+.seg button[aria-pressed="true"] { background: var(--accent); color: #fff; }
+.seg button:focus-visible, button:focus-visible, input:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+table { border-collapse: collapse; width: 100%; font-size: 15px; }
+th, td { text-align: left; vertical-align: top; padding: 9px 10px; border-bottom: 1px solid var(--rule); }
+th { font: 500 12px/1.3 var(--font-display); color: var(--ink-2); text-transform: lowercase; }
+td.k { font-family: var(--font-display); font-weight: 600; white-space: nowrap; }
+td .d { display: block; color: var(--ink-2); font-size: 13px; }
+tbody tr[data-ctl] { cursor: pointer; }
+tbody tr[data-ctl]:hover, tbody tr.on { background: var(--accent-soft); }
+.knobs td.col-shift, .knobs th.col-shift { opacity: .55; }
+.knobs.shift td.col-shift, .knobs.shift th.col-shift { opacity: 1; }
+.knobs.shift td.col-base, .knobs.shift th.col-base { opacity: .55; }
+.table-scroll { overflow-x: auto; }
+
+/* mode selector */
+.mode-grid { display: grid; grid-template-columns: 260px 1fr; gap: 28px; align-items: center; }
+.dial text { font: 600 13px var(--font-display); fill: currentColor; cursor: pointer; }
+.dial .tick { cursor: pointer; }
+.dial .tick circle { fill: var(--surface); stroke: var(--rule); stroke-width: 1.5; }
+.dial .tick.on circle { fill: var(--accent); stroke: var(--accent); }
+.dial .tick.on text { fill: #fff; }
+.tape text { font: 500 12px var(--font-display); fill: currentColor; }
+.tape .head rect { fill: var(--surface); stroke: currentColor; stroke-width: 1.2; }
+.tape .head.on rect { fill: var(--accent); stroke: var(--accent); }
+.tape .head.on text.hn { fill: #fff; }
+.tape .spring rect { fill: none; stroke: currentColor; stroke-dasharray: 4 4; opacity: .5; }
+.tape .spring.on rect { stroke: var(--accent); stroke-dasharray: none; opacity: 1; stroke-width: 2; }
+.tape .muted { opacity: .35; }
+.mode-readout { font: 600 20px var(--font-display); }
+.mode-note { color: var(--ink-2); min-height: 1.5em; }
+.slider { display: grid; gap: 4px; max-width: 420px; }
+.slider label { font: 500 13px var(--font-display); color: var(--ink-2); display: flex; justify-content: space-between; font-variant-numeric: tabular-nums; }
+input[type="range"] { width: 100%; accent-color: var(--accent); }
+.modes-table td, .modes-table th { text-align: center; padding: 7px 4px; font-family: var(--font-display); font-size: 13px; }
+.modes-table td.on, .modes-table th.on { background: var(--accent-soft); }
+.modes-table th:first-child, .modes-table td:first-child { text-align: left; }
+.mk { color: var(--accent); font-weight: 600; }
+
+/* diagrams */
+figure { margin: 0; display: grid; gap: 10px; }
+figcaption { color: var(--ink-2); font-size: 14px; max-width: 72ch; }
+.diagram { overflow-x: auto; }
+.diagram svg { display: block; min-width: 760px; width: 100%; height: auto; color: var(--ink); }
+.diagram text { font: 500 13px var(--font-display); fill: currentColor; }
+.diagram text.sub { font: 400 11px var(--font-body); fill: var(--ink-2); }
+.diagram .box { fill: var(--surface); stroke: currentColor; stroke-width: 1.2; }
+.diagram .box.hot { stroke: var(--accent); stroke-width: 2; }
+.diagram .wire { fill: none; stroke: currentColor; stroke-width: 1.3; }
+.diagram .wire.fb { stroke: var(--accent); stroke-dasharray: 5 4; }
+.diagram .lbl { font: 400 11px var(--font-body); fill: var(--ink-2); }
+.diagram .lbl.acc { fill: var(--accent); font-weight: 600; }
+
+/* ledger */
+.ledger { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+.ledger ul { margin: 0; padding-left: 18px; display: grid; gap: 10px; }
+.ledger li::marker { color: var(--accent); }
+.ledger li b { font-weight: 600; }
+
+/* chart */
+.legend { display: flex; flex-wrap: wrap; gap: 16px; font: 500 13px var(--font-display); color: var(--ink-2); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend i { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+.charts { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; position: relative; }
+.chart svg { width: 100%; height: auto; display: block; color: var(--ink); }
+.chart .grid line { stroke: var(--rule); }
+.chart text { font: 400 11px var(--font-display); fill: var(--ink-2); }
+.chart text.t { font: 600 13px var(--font-display); fill: var(--ink); }
+.chart .bar { cursor: default; }
+.chart .bar:focus { outline: none; }
+.chart .bar:focus path, .chart .bar:hover path { filter: brightness(1.12); }
+.tip {
+  position: fixed; pointer-events: none; z-index: 10; opacity: 0; transition: opacity .1s;
+  background: var(--ink); color: var(--bg); font: 500 12px/1.4 var(--font-display);
+  padding: 7px 9px; border-radius: 6px; white-space: nowrap; font-variant-numeric: tabular-nums;
+}
+details { border-top: 1px solid var(--rule); padding-top: 10px; }
+summary { cursor: pointer; font: 500 13px var(--font-display); color: var(--ink-2); }
+
+/* tests */
+.pill { display: inline-flex; align-items: center; gap: 6px; font: 600 12px/1 var(--font-display); padding: 5px 8px; border-radius: 999px; white-space: nowrap; }
+.pill.ok { color: var(--good); border: 1px solid var(--good); }
+.pill.todo { color: var(--ink-2); border: 1px dashed var(--ink-2); }
+.pill.bad { color: var(--bad); border: 1px solid var(--bad); }
+td.num { font-family: var(--font-display); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* code */
+pre {
+  margin: 0; padding: 14px 16px; border-radius: 8px; background: var(--ink); color: var(--bg);
+  font: 13px/1.6 var(--font-display); overflow-x: auto;
+}
+.code { position: relative; }
+.copy {
+  position: absolute; top: 8px; right: 8px; font: 500 12px var(--font-display); padding: 5px 9px;
+  border-radius: 6px; border: 1px solid rgba(255,255,255,.25); background: transparent; color: var(--bg); cursor: pointer;
+}
+.callout { border-left: 3px solid var(--bad); padding: 14px 18px; background: var(--surface); border-radius: 0 10px 10px 0; display: grid; gap: 8px; }
+.callout h3 { color: var(--bad); }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+
+@media (max-width: 820px) {
+  .panel-grid, .mode-grid, .ledger, .charts, .two { grid-template-columns: 1fr; }
+  .panel-wrap { position: static; }
+}
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; }
+}
+</style>
+</head>
+<body>
+<main>
+
+<header>
+  <div class="kicker">tissd/TarabTapeDelay · Daisy Patch SM · 48 kHz · firmware for the supersimple delay panel</div>
+  <h1>Tarab Tape Delay</h1>
+  <p class="lede">Magnetic, the Space Echo model for Max for Live (MIT), ported to the 6-knob tissd panel: three playback heads, the 12-position mode selector, four tape styles, Hold, reverse, recorded flutter and a spring tank.</p>
+  <div class="chips" aria-label="Build status">
+    <span class="chip ok"><span class="dot"></span>Builds clean, no warnings</span>
+    <span class="chip ok"><span class="dot"></span>Host tests pass</span>
+    <span class="chip todo"><span class="dot"></span>Not flashed yet</span>
+    <span class="chip todo"><span class="dot"></span>CPU load unmeasured</span>
+  </div>
+  <div class="meter">
+    <div class="meter-bar" role="img" aria-label="Internal flash: 117,372 of 131,072 bytes used, 89.6 percent"><span style="width:89.55%"></span></div>
+    <small>internal flash 117,372 / 131,072 B (89.6 %) · BOOT_NONE, plain make program-dfu · tape 4.2 MB in SDRAM</small>
+  </div>
+</header>
+
+<!-- ============================================================ PANEL -->
+<section id="panel" aria-labelledby="h-panel">
+  <h2 id="h-panel">The panel</h2>
+  <p>Six knobs, each with its CV jack summed in. Hold <b>b</b> and the same knobs reach a second layer (knob only, no CV). Knobs never jump when you change layers: a parked value waits until its knob moves. Click a control on the panel or a row in the table to find the other.</p>
+  <div class="panel-grid">
+    <div class="panel-wrap">
+      <div class="seg" role="group" aria-label="Knob layer shown on the panel">
+        <button type="button" id="layer-base" aria-pressed="true">Knobs as they are</button>
+        <button type="button" id="layer-shift" aria-pressed="false">Holding b</button>
+      </div>
+      <svg id="ssd-panel" viewBox="0 0 50.95 128.65" role="img" aria-label="True-scale drawing of the supersimple delay panel; knob pointers show the default settings" font-family="ui-monospace, Menlo, monospace">
+        <rect width="50.95" height="128.65" rx="0.6" fill="#111113"/>
+        <rect x="5.18" y="1.83" width="4.8" height="2.5" rx="1.25" fill="#e8e8e8"/>
+        <rect x="40.98" y="1.83" width="4.8" height="2.5" rx="1.25" fill="#e8e8e8"/>
+        <rect x="5.18" y="124.33" width="4.8" height="2.5" rx="1.25" fill="#e8e8e8"/>
+        <rect x="40.98" y="124.33" width="4.8" height="2.5" rx="1.25" fill="#e8e8e8"/>
+        <g id="knobs"></g>
+        <rect class="ctl" data-ctl="button-a" x="2.93" y="47.5" width="4.6" height="4.6" rx="0.5" fill="#e2361b" transform="rotate(45 5.23 49.8)"/>
+        <rect class="ctl" data-ctl="button-b" x="43.43" y="47.5" width="4.6" height="4.6" rx="0.5" fill="#e2361b" transform="rotate(45 45.73 49.8)"/>
+        <circle class="ctl" data-ctl="led-time" cx="5.25" cy="29.95" r="1.4" fill="#ff4a2a"/>
+        <circle class="ctl" data-ctl="led-freeze" cx="45.75" cy="29.95" r="1.4" fill="#3a0805"/>
+        <g id="jacks"></g>
+        <g fill="#ececec" font-weight="300" text-anchor="middle" dominant-baseline="central">
+          <text x="25.5" y="21.6" font-size="3.9">mix</text>
+          <text x="15.4" y="43.2" font-size="3.9">time</text>
+          <text x="35.9" y="43.2" font-size="3.9">fbk</text>
+          <text x="5.3" y="43.2" font-size="3.9">a</text>
+          <text x="45.8" y="43.2" font-size="3.9">b</text>
+          <text x="10.2" y="66.7" font-size="3.9">verb</text>
+          <text x="25.6" y="66.7" font-size="3.9">size</text>
+          <text x="40.8" y="66.7" font-size="3.9">lpf</text>
+          <text x="5.35" y="25.2" font-size="3.6">⏲</text>
+          <text x="45.8" y="25.2" font-size="3.6">❅</text>
+          <text x="5.73" y="91.1" font-size="2.5">clk_in</text>
+          <text x="25.73" y="91.1" font-size="2.1">freeze_gate</text>
+          <text x="45.73" y="91.1" font-size="2.5">lpf_cv</text>
+          <text x="5.73" y="104.7" font-size="3.0">time</text>
+          <text x="15.73" y="104.7" font-size="3.0">fbk</text>
+          <text x="25.73" y="104.7" font-size="3.0">mix</text>
+          <text x="35.73" y="104.7" font-size="3.0">rMix</text>
+          <text x="45.73" y="104.7" font-size="2.5">rSize</text>
+          <text x="5.73" y="118.5" font-size="3.0">inL</text>
+          <text x="15.73" y="118.5" font-size="3.0">inR</text>
+          <text x="25.73" y="118.5" font-size="2.1">clk_out</text>
+          <text x="35.73" y="118.5" font-size="3.0">outL</text>
+          <text x="45.73" y="118.5" font-size="3.0">outR</text>
+        </g>
+        <g font-weight="800" fill="#ececec" dominant-baseline="central" font-size="2.6" text-anchor="middle">
+          <text x="25.6" y="46.8">/\_/\</text>
+          <text x="25.6" y="49.5">( o.o )</text>
+          <text x="25.6" y="52.1">&gt;  ^  &lt;</text>
+        </g>
+        <g font-weight="800" fill="#ececec" dominant-baseline="central" font-size="2.7">
+          <text x="2.8" y="74.3">tarab</text>
+          <text x="2.8" y="77.1">instruments</text>
+          <text x="48.9" y="74.3" text-anchor="end">supersimple</text>
+          <text x="48.9" y="77.1" text-anchor="end">delay</text>
+        </g>
+        <g id="rings"></g>
+      </svg>
+    </div>
+
+    <div class="card" style="display:grid; gap:22px;">
+      <div class="table-scroll">
+        <table class="knobs" id="knob-table">
+          <thead><tr><th>knob</th><th class="col-base">as it is (+ CV)</th><th class="col-shift">holding b</th></tr></thead>
+          <tbody>
+            <tr data-ctl="knob-mix"><td class="k">mix</td><td class="col-base">Mix, dry to wet<span class="d">default 50 %</span></td><td class="col-shift">Input drive 0–200 %<span class="d">noon = 100 %</span></td></tr>
+            <tr data-ctl="knob-time"><td class="k">time</td><td class="col-base">Repeat rate, 10 ms–2.5 s<span class="d">a clock division when clk_in is patched</span></td><td class="col-shift">Wow &amp; flutter<span class="d">default 25 %</span></td></tr>
+            <tr data-ctl="knob-fbk"><td class="k">fbk</td><td class="col-base">Intensity, 0–130 %<span class="d">100 % at about ¾ travel; past it the loop runs away</span></td><td class="col-shift">Character<span class="d">default 25 %</span></td></tr>
+            <tr data-ctl="knob-verb"><td class="k">verb</td><td class="col-base">Spring level, off to +15 dB<span class="d">0 dB at ⅔ travel; only in modes 5–12</span></td><td class="col-shift">Tape hiss<span class="d">default 50 %</span></td></tr>
+            <tr data-ctl="knob-size"><td class="k">size</td><td class="col-base">Mode selector 1–12<span class="d">12 detents, see below</span></td><td class="col-shift">Style<span class="d">Lo-Fi · 201 · Old · Dark (default 201)</span></td></tr>
+            <tr data-ctl="knob-lpf"><td class="k">lpf</td><td class="col-base">Treble, −15 to +15 dB<span class="d">noon is flat</span></td><td class="col-shift">Bass, −15 to +15 dB<span class="d">noon is flat</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="table-scroll">
+        <table>
+          <thead><tr><th>control</th><th>does</th></tr></thead>
+          <tbody>
+            <tr data-ctl="button-a"><td class="k">a tap</td><td>Hold on or off: the infinite tape loop. Input mutes, the loop runs at unity, and saturation, filters and wow fade out.</td></tr>
+            <tr data-ctl="button-a"><td class="k">a press</td><td>Hold for as long as the button is down (longer than 0.4 s).</td></tr>
+            <tr data-ctl="button-b"><td class="k">b tap</td><td>Reverse on or off.</td></tr>
+            <tr data-ctl="button-b"><td class="k">b hold 0.8 s</td><td>With no knob turned, the state LED goes solid. Let go to step the spring: Dub → Dark → Metal → Shiny.</td></tr>
+            <tr data-ctl="jack-clk_in"><td class="k">clk_in</td><td>4 PPQN clock. Time snaps to divisions from 1/32 to 2 bars and stays put if the clock stops.</td></tr>
+            <tr data-ctl="jack-freeze_gate"><td class="k">freeze_gate</td><td>Hold while high. Armed only after the jack has read low once, so a stuck jack can't mute the module.</td></tr>
+            <tr data-ctl="jack-clk_out"><td class="k">clk_out</td><td>A pulse at the head-1 repeat period.</td></tr>
+            <tr data-ctl="led-time"><td class="k">⏲ LED</td><td>Blinks at the repeat period; the blink inverts in reverse.</td></tr>
+            <tr data-ctl="led-freeze"><td class="k">❅ LED</td><td>On while Hold is on. Flickers while b is down. Blinks 1–4 times to show the spring or style you picked, and winks on each mode detent.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ MODES -->
+<section id="modes" aria-labelledby="h-modes">
+  <h2 id="h-modes">Mode selector (size)</h2>
+  <p>The same 12 positions as the RE-201. Head 1 sits at the repeat time D, heads 2 and 3 at 2D and 3D on the same tape. Turning the knob, or sweeping it with CV, morphs between modes in about 15 ms with no click.</p>
+  <div class="card mode-grid">
+    <svg class="dial" id="dial" viewBox="0 0 260 260" role="img" aria-label="Mode selector dial; pick a position to see which heads play"></svg>
+    <div style="display:grid; gap:16px;">
+      <div>
+        <div class="mode-readout" id="mode-readout">Mode 5 · head 1 + spring</div>
+        <div class="mode-note" id="mode-note"></div>
+      </div>
+      <figure>
+        <svg class="tape" id="tape" viewBox="0 0 560 170" role="img" aria-label="Tape path with the record head and three playback heads"></svg>
+        <figcaption>Tape moves left to right past the record head and the three playback heads. Lit heads play in the chosen mode, and the loop feeds their mix back to the record head.</figcaption>
+      </figure>
+      <div class="slider">
+        <label for="rep"><span>time knob</span><span id="rep-val">250 ms</span></label>
+        <input type="range" id="rep" min="0" max="10000" value="3923" aria-describedby="rep-val">
+      </div>
+    </div>
+  </div>
+  <div class="table-scroll card">
+    <table class="modes-table" id="modes-table" aria-label="Which heads and the spring each mode uses"></table>
+  </div>
+</section>
+
+<!-- ============================================================ STYLES -->
+<section id="styles" aria-labelledby="h-styles">
+  <h2 id="h-styles">Styles (hold b, turn size)</h2>
+  <p>Magnetic's four master styles. Each swaps the filters inside the feedback loop, the loop saturator, the flutter recording and the hiss profile together. Changing style crossfades over 30 ms.</p>
+  <div class="card table-scroll">
+    <table>
+      <thead><tr><th>style</th><th>loop filters</th><th>loop saturator</th><th>flutter recording</th><th>final stage</th></tr></thead>
+      <tbody>
+        <tr><td class="k">Lo-Fi</td><td>pole/zero low-pass, then a flipped resonant lores as a dirty high-pass</td><td>cubic</td><td>slow 0.67 Hz capstan wobble</td><td>tanh</td></tr>
+        <tr><td class="k">201</td><td>one-pole low-pass that darkens on long repeats, then the deliberately "wrong" one-pole high-pass</td><td>tanh</td><td>201 machine, 70–130 Hz mechanics</td><td>tanh</td></tr>
+        <tr><td class="k">Old</td><td>Sallen-Key low-pass, then the "wrong" high-pass</td><td>polynomial</td><td>old machine</td><td>polysat</td></tr>
+        <tr><td class="k">Dark</td><td>Sallen-Key low-pass, Sallen-Key high-pass, passive saturation</td><td>parabolic</td><td>old machine</td><td>polysat</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- ============================================================ SIGNAL -->
+<section id="signal" aria-labelledby="h-signal">
+  <h2 id="h-signal">Signal path</h2>
+  <figure class="card">
+    <div class="diagram">
+      <svg viewBox="0 0 940 310" role="img" aria-label="Signal path: input through the preamps, a dry path to the output stage, a wet path into the tape and into the spring, with the tape loop fed back at the intensity setting">
+        <defs>
+          <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker>
+          <marker id="ara" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="arrow-acc" fill="#b26a0c"/></marker>
+        </defs>
+        <text x="14" y="179">in</text>
+        <path class="wire" d="M34 175 H58" marker-end="url(#ar)"/>
+        <rect class="box" x="60" y="146" width="112" height="58" rx="6"/>
+        <text x="116" y="171" text-anchor="middle">PreAmps</text>
+        <text class="sub" x="116" y="189" text-anchor="middle">tanh · Input drive</text>
+
+        <path class="wire" d="M116 146 V26 H768" marker-end="url(#ar)"/>
+        <text class="lbl" x="440" y="19" text-anchor="middle">dry, mix knob crossfades it with the wet</text>
+
+        <path class="wire" d="M172 175 H214 M214 120 V250"/>
+        <path class="wire" d="M214 120 H248" marker-end="url(#ar)"/>
+        <path class="wire" d="M214 250 H438" marker-end="url(#ar)"/>
+        <text class="lbl" x="222" y="112">wet</text>
+
+        <rect class="box" x="60" y="236" width="112" height="44" rx="6"/>
+        <text x="116" y="255" text-anchor="middle">Hiss model</text>
+        <text class="sub" x="116" y="271" text-anchor="middle">7 fitted profiles</text>
+        <path class="wire" d="M172 258 H212" marker-end="url(#ar)"/>
+
+        <rect class="box" x="250" y="44" width="150" height="32" rx="6"/>
+        <text x="325" y="64" text-anchor="middle">Flutter (recorded)</text>
+        <path class="wire" d="M325 76 V90" marker-end="url(#ar)"/>
+
+        <rect class="box hot" x="250" y="92" width="150" height="56" rx="6"/>
+        <text x="325" y="116" text-anchor="middle">Tape</text>
+        <text class="sub" x="325" y="134" text-anchor="middle">saturate · record · 3 heads</text>
+        <path class="wire" d="M400 120 H438" marker-end="url(#ar)"/>
+
+        <rect class="box hot" x="440" y="92" width="130" height="56" rx="6"/>
+        <text x="505" y="116" text-anchor="middle">Mode selector</text>
+        <text class="sub" x="505" y="134" text-anchor="middle">12 head combinations</text>
+        <path class="wire" d="M570 120 H608" marker-end="url(#ar)"/>
+
+        <rect class="box" x="610" y="92" width="126" height="56" rx="6"/>
+        <text x="673" y="116" text-anchor="middle">Trap filters</text>
+        <text class="sub" x="673" y="134" text-anchor="middle">style · hysteresis</text>
+        <path class="wire" d="M736 120 H768" marker-end="url(#ar)"/>
+
+        <path class="wire fb" d="M673 148 V186 H325 V150" marker-end="url(#ara)"/>
+        <text class="lbl acc" x="500" y="204" text-anchor="middle">feedback × Intensity 0–130 %</text>
+
+        <rect class="box" x="440" y="222" width="296" height="56" rx="6"/>
+        <text x="588" y="246" text-anchor="middle">Spring tank</text>
+        <text class="sub" x="588" y="264" text-anchor="middle">4 dispersive springs · modes 5–12 · verb sets level</text>
+        <path class="wire" d="M736 250 H768" marker-end="url(#ar)"/>
+
+        <rect class="box" x="770" y="10" width="124" height="284" rx="6"/>
+        <text x="832" y="140" text-anchor="middle">Output</text>
+        <text class="sub" x="832" y="158" text-anchor="middle">width · bass/treble</text>
+        <text class="sub" x="832" y="174" text-anchor="middle">mix · final saturator</text>
+        <path class="wire" d="M894 152 H930" marker-end="url(#ar)"/>
+      </svg>
+    </div>
+    <figcaption>Magnetic's default "Parallel" routing: the preamp's wet output feeds the tape and the spring side by side, and the hiss model is mixed into both. Only the tape loop recirculates.</figcaption>
+  </figure>
+</section>
+
+<!-- ============================================================ LEDGER -->
+<section id="port" aria-labelledby="h-port">
+  <h2 id="h-port">What came across, and what was rebuilt</h2>
+  <p>The device holds six gen~ codeboxes plus the Max patches that turn its dials into gen~ settings. The DSP headers keep the gen~ function names, so the two read side by side.</p>
+  <div class="ledger">
+    <div class="card">
+      <h3>ported from the gen~ code</h3>
+      <ul>
+        <li><b>Tape:</b> record saturation, three heads with Magnetic's per-head flutter offsets and L/R swaps, all 12 modes, the four trap-filter topologies, feeder compression ("hysteresis"), Hold and reverse.</li>
+        <li><b>PreAmps:</b> bass management, the bright dry tanh, the dark wet tanh with the Input drive.</li>
+        <li><b>Output stage:</b> width, the character-tracking bass and treble shelves, the parabolic mix, the final saturator, the DC fixes.</li>
+        <li><b>Max-side maths:</b> wow from Wow × Character, hysteresis from Intensity × Character, darker loops on long repeats, the echo trim above 100 %.</li>
+        <li><b>Flutter:</b> Magnetic's own recordings, decimated to int8 in 17 KB of flash and played back the way FlutterSource does.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>rebuilt for the Daisy</h3>
+      <ul>
+        <li><b>Reverb:</b> 16 six-second convolution IRs won't run next to the tape. The spring tank uses stretched-allpass chirps (after Välimäki, Parker &amp; Abel), with decay tuned to the measured IRs below. Plates, halls and FX IRs are not ported.</li>
+        <li><b>Hiss:</b> 210 s of recordings become a fitted model per profile, with the measured motor whine (450 / 550 / 850 Hz). It's within ±3 dB in most bands and still pitches with tape speed.</li>
+        <li><b>Transitions:</b> mode, Hold, reverse and style crossfade where gen~ switches hard.</li>
+        <li><b>Reverse:</b> two windowed heads per playback head, so there's no level dip at each loop.</li>
+        <li><b>Mode 11 Hold:</b> Magnetic's rescale sums to 1.167 there, so held loops crept up about 0.6 dB/s. Normalised to unity.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="card" style="display:grid; gap:14px;">
+    <h3>spring decay: measured Magnetic IR against the Tarab spring</h3>
+    <div class="legend" aria-hidden="true">
+      <span><i style="background:var(--s-ref)"></i>Magnetic IR (measured)</span>
+      <span><i style="background:var(--s-ours)"></i>Tarab spring</span>
+    </div>
+    <div class="charts" id="charts"></div>
+    <details>
+      <summary>Show the numbers as a table</summary>
+      <div class="table-scroll">
+        <table id="rt-table"></table>
+      </div>
+    </details>
+  </div>
+</section>
+
+<!-- ============================================================ TESTS -->
+<section id="tests" aria-labelledby="h-tests">
+  <h2 id="h-tests">Test log</h2>
+  <p>The DSP headers don't depend on libDaisy, so <code>tools/host_render.cpp</code> runs the same code on the computer and renders demo WAVs.</p>
+  <div class="card table-scroll">
+    <table>
+      <thead><tr><th>check</th><th>result</th><th></th></tr></thead>
+      <tbody>
+        <tr><td>All 12 modes × 4 styles × 80 / 100 / 130 % intensity, plus gestures swept mid-stream</td><td class="num">no NaN, peaks below 0 dBFS</td><td><span class="pill ok">✓ pass</span></td></tr>
+        <tr><td>Hold level over 8 s, modes 1, 4, 8, 11</td><td class="num">within 0.6 dB</td><td><span class="pill ok">✓ pass</span></td></tr>
+        <tr><td>Reverse plays a rising chirp back falling</td><td class="num">−10 kHz/s against +9 kHz/s in</td><td><span class="pill ok">✓ pass</span></td></tr>
+        <tr><td>130 % intensity, silence in</td><td class="num">self-oscillates, peak −2 dBFS</td><td><span class="pill ok">✓ pass</span></td></tr>
+        <tr><td>Idle floor at defaults · hiss 25 % · hiss 0</td><td class="num">−64 · −72 dBFS · silent</td><td><span class="pill ok">✓ pass</span></td></tr>
+        <tr><td>CPU load on the Daisy (set TARAB_CPU_LOG to 1)</td><td class="num">worst case mode 11 + reverse</td><td><span class="pill todo">○ on hardware</span></td></tr>
+        <tr><td>Eurorack input level into the tanh preamp</td><td class="num">dry may compress at full scale</td><td><span class="pill todo">○ on hardware</span></td></tr>
+        <tr><td>Spring sound, hiss level, verb taper, time curve</td><td class="num">by ear</td><td><span class="pill todo">○ on hardware</span></td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="callout">
+    <h3>found along the way: TissdDelay's reverse</h3>
+    <p>Its reverse heads move their offset one sample per sample while the write head also moves one, so each head reads a fixed spot on the tape: a held value, not backwards audio. A true 1× reverse moves the offset two samples per sample, as Tarab Tape Delay does. TissdDelay is untouched; it has uncommitted edits.</p>
+  </div>
+</section>
+
+<!-- ============================================================ BUILD -->
+<section id="build" aria-labelledby="h-build">
+  <h2 id="h-build">Build and flash</h2>
+  <div class="two">
+    <div style="display:grid; gap:12px;">
+      <div class="code"><pre id="c1">cd tissd/TarabTapeDelay
+make
+make program-dfu   # hold BOOT, tap RESET, release BOOT</pre><button type="button" class="copy" data-copy="c1">Copy</button></div>
+      <div class="code"><pre id="c2">c++ -O2 -std=c++17 -I. tools/host_render.cpp -o /tmp/host_render
+/tmp/host_render /tmp/renders</pre><button type="button" class="copy" data-copy="c2">Copy</button></div>
+      <p style="color:var(--ink-2); font-size:14px;"><code>make program-dfu</code> always ends with "Error 74". That's the reset request, not the write. "File downloaded successfully" is the real result.</p>
+    </div>
+    <div class="card table-scroll">
+      <table>
+        <thead><tr><th>file</th><th>holds</th></tr></thead>
+        <tbody>
+          <tr><td class="k">TarabTapeDelay.cpp</td><td>panel: layers, buttons, gates, clock, LEDs</td></tr>
+          <tr><td class="k">magnetic_machine.h</td><td>the whole path + Max-side maths</td></tr>
+          <tr><td class="k">magnetic_tape.h</td><td>gen~ Tape</td></tr>
+          <tr><td class="k">magnetic_io.h</td><td>PreAmps + output stage</td></tr>
+          <tr><td class="k">magnetic_mechanics.h</td><td>flutter + hiss</td></tr>
+          <tr><td class="k">magnetic_spring.h</td><td>spring tank</td></tr>
+          <tr><td class="k">tarab_tables.h</td><td>generated from the .amxd</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+</main>
+<div class="tip" id="tip" role="tooltip"></div>
+
+<script>
+(function () {
+  "use strict";
+  var NS = "http://www.w3.org/2000/svg";
+  function el(tag, attrs, parent) {
+    var e = document.createElementNS(NS, tag);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+
+  /* ---------------- panel ---------------- */
+  var KNOBS = [
+    { id: "knob-mix",  x: 25.48, y: 15.12, base: 0.5,   shift: 0.5 },
+    { id: "knob-time", x: 15.23, y: 36.62, base: 0.392, shift: 0.25 },
+    { id: "knob-fbk",  x: 35.73, y: 36.62, base: 0.615, shift: 0.25 },
+    { id: "knob-verb", x: 10.23, y: 60.12, base: 0.667, shift: 0.5 },
+    { id: "knob-size", x: 25.48, y: 60.12, base: 0.375, shift: 0.375 },
+    { id: "knob-lpf",  x: 40.73, y: 60.12, base: 0.5,   shift: 0.5 }
+  ];
+  var JACKS = [
+    ["jack-clk_in", 5.73, 85.4], ["jack-freeze_gate", 25.73, 85.4], ["jack-lpf_cv", 45.73, 85.4],
+    ["jack-time_cv", 5.73, 98], ["jack-fbk_cv", 15.73, 98], ["jack-mix_cv", 25.73, 98],
+    ["jack-rmix_cv", 35.73, 98], ["jack-rsize_cv", 45.73, 98],
+    ["jack-inL", 5.73, 112.4], ["jack-inR", 15.73, 112.4], ["jack-clk_out", 25.73, 112.4],
+    ["jack-outL", 35.73, 112.4], ["jack-outR", 45.73, 112.4]
+  ];
+  var knobsG = document.getElementById("knobs");
+  var jacksG = document.getElementById("jacks");
+  var ringsG = document.getElementById("rings");
+  var ptrs = {};
+  KNOBS.forEach(function (k) {
+    var g = el("g", { "class": "ctl knob", "data-ctl": k.id }, knobsG);
+    el("circle", { cx: k.x, cy: k.y, r: 5.3, fill: "#151516", stroke: "#000", "stroke-width": 0.8, "stroke-dasharray": "0.42 0.42" }, g);
+    el("circle", { cx: k.x, cy: k.y, r: 3.95, fill: "#1c1c1e", stroke: "#000", "stroke-width": 0.25 }, g);
+    var p = el("g", { "class": "ptr" }, g);
+    p.style.transformOrigin = k.x + "px " + k.y + "px";
+    p.style.transformBox = "view-box";
+    el("rect", { x: k.x - 0.28, y: k.y - 3.4, width: 0.56, height: 3.1, rx: 0.2, fill: "#f2f2f2" }, p);
+    ptrs[k.id] = p;
+    el("circle", { "class": "hl", "data-for": k.id, cx: k.x, cy: k.y, r: 6.5 }, ringsG);
+  });
+  JACKS.forEach(function (j) {
+    var g = el("g", { "class": "ctl", "data-ctl": j[0] }, jacksG);
+    el("circle", { cx: j[1], cy: j[2], r: 3, fill: "#b9bcc0" }, g);
+    el("circle", { cx: j[1], cy: j[2], r: 1.55, fill: "#050505" }, g);
+    el("circle", { "class": "hl", "data-for": j[0], cx: j[1], cy: j[2], r: 4.1 }, ringsG);
+  });
+  [["button-a", 5.23, 49.8, 4.3], ["button-b", 45.73, 49.8, 4.3],
+   ["led-time", 5.25, 29.95, 2.6], ["led-freeze", 45.75, 29.95, 2.6]].forEach(function (c) {
+    el("circle", { "class": "hl", "data-for": c[0], cx: c[1], cy: c[2], r: c[3] }, ringsG);
+  });
+
+  var layer = "base";
+  var modeSel = 5;
+  function knobAngle(v) { return (v - 0.5) * 270; }
+  function setPointers() {
+    KNOBS.forEach(function (k) {
+      var v = k[layer];
+      if (k.id === "knob-size" && layer === "base") v = (modeSel - 0.5) / 12;
+      ptrs[k.id].style.transform = "rotate(" + knobAngle(v) + "deg)";
+    });
+  }
+  function setLayer(l) {
+    layer = l;
+    document.getElementById("layer-base").setAttribute("aria-pressed", l === "base");
+    document.getElementById("layer-shift").setAttribute("aria-pressed", l === "shift");
+    document.getElementById("knob-table").classList.toggle("shift", l === "shift");
+    document.querySelector('[data-ctl="button-b"]').setAttribute("fill", l === "shift" ? "#ff6a4a" : "#e2361b");
+    setPointers();
+  }
+  document.getElementById("layer-base").addEventListener("click", function () { setLayer("base"); });
+  document.getElementById("layer-shift").addEventListener("click", function () { setLayer("shift"); });
+
+  function highlight(id) {
+    document.querySelectorAll("#ssd-panel .hl").forEach(function (r) { r.classList.toggle("on", r.getAttribute("data-for") === id); });
+    document.querySelectorAll("tbody tr[data-ctl]").forEach(function (r) { r.classList.toggle("on", r.getAttribute("data-ctl") === id); });
+  }
+  document.querySelectorAll("#ssd-panel .ctl").forEach(function (c) {
+    c.addEventListener("click", function () {
+      var id = c.getAttribute("data-ctl");
+      highlight(id);
+      var row = document.querySelector('tbody tr[data-ctl="' + id + '"]');
+      if (row && window.innerWidth > 820) row.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    });
+  });
+  document.querySelectorAll("tbody tr[data-ctl]").forEach(function (r) {
+    r.addEventListener("mouseenter", function () { highlight(r.getAttribute("data-ctl")); });
+    r.addEventListener("click", function () { highlight(r.getAttribute("data-ctl")); });
+  });
+
+  /* ---------------- modes ---------------- */
+  var MODES = [
+    { h: [1], r: false }, { h: [2], r: false }, { h: [3], r: false }, { h: [2, 3], r: false },
+    { h: [1], r: true }, { h: [2], r: true }, { h: [3], r: true }, { h: [1, 2], r: true },
+    { h: [2, 3], r: true }, { h: [1, 3], r: true }, { h: [1, 2, 3], r: true }, { h: [], r: true }
+  ];
+  var NOTES = {
+    1: "Spring out of the circuit: verb does nothing in modes 1–4.",
+    2: "The right channel's head 2 plays 404 samples early, as in Magnetic. Verb does nothing in modes 1–4.",
+    3: "Head 3 alone: repeats every 3D. Verb does nothing in modes 1–4.",
+    4: "Heads 2 and 3 cross-fed between L and R, the classic ping-pong. Verb does nothing in modes 1–4.",
+    5: "Magnetic's default.",
+    6: "The right channel's head 2 plays 404 samples late, as in Magnetic.",
+    7: "Head 3's right channel plays 404 samples early, as in Magnetic.",
+    8: "", 9: "", 10: "",
+    11: "Every head plus the spring. The busiest mode, and the heaviest on CPU with reverse on.",
+    12: "The tape is muted. Only the spring plays."
+  };
+  function modeName(m) {
+    var d = MODES[m - 1], parts = d.h.map(function (h) { return "head " + h; });
+    if (d.r) parts.push("spring");
+    return parts.join(" + ");
+  }
+
+  var dial = document.getElementById("dial");
+  var cx = 130, cy = 130;
+  el("circle", { cx: cx, cy: cy, r: 62, fill: "none", stroke: "currentColor", "stroke-width": 1.2, opacity: 0.35 }, dial);
+  var knobBody = el("circle", { cx: cx, cy: cy, r: 48, fill: "#151516", stroke: "#000", "stroke-width": 1 }, dial);
+  var dialPtr = el("line", { x1: cx, y1: cy - 18, x2: cx, y2: cy - 44, stroke: "#f2f2f2", "stroke-width": 4, "stroke-linecap": "round" }, dial);
+  var ticks = [];
+  for (var m = 1; m <= 12; m++) {
+    var ang = (-135 + (m - 0.5) * 22.5) * Math.PI / 180;
+    var tx = cx + Math.sin(ang) * 98, ty = cy - Math.cos(ang) * 98;
+    var g = el("g", { "class": "tick", tabindex: 0, role: "button", "aria-label": "Mode " + m + ": " + modeName(m), "data-m": m }, dial);
+    el("circle", { cx: tx, cy: ty, r: 15 }, g);
+    var t = el("text", { x: tx, y: ty + 4.5, "text-anchor": "middle" }, g);
+    t.textContent = m;
+    el("line", { x1: cx + Math.sin(ang) * 64, y1: cy - Math.cos(ang) * 64, x2: cx + Math.sin(ang) * 74, y2: cy - Math.cos(ang) * 74, stroke: "currentColor", "stroke-width": 1.2, opacity: 0.5 }, dial);
+    (function (mm, gg) {
+      gg.addEventListener("click", function () { setMode(mm); });
+      gg.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setMode(mm); } });
+    })(m, g);
+    ticks.push(g);
+  }
+  var dt = el("text", { x: cx, y: 252, "text-anchor": "middle", opacity: 0.6 }, dial);
+  dt.textContent = "size";
+
+  /* tape strip */
+  var tape = document.getElementById("tape");
+  el("line", { x1: 10, y1: 40, x2: 470, y2: 40, stroke: "currentColor", "stroke-width": 3, opacity: 0.25 }, tape);
+  var mot = el("text", { x: 470, y: 22, "text-anchor": "end", opacity: 0.6 }, tape);
+  mot.textContent = "tape →";
+  var headX = [40, 160, 280, 400];
+  var rec = el("g", { "class": "head" }, tape);
+  el("rect", { x: headX[0] - 26, y: 52, width: 52, height: 34, rx: 5 }, rec);
+  var rt = el("text", { "class": "hn", x: headX[0], y: 74, "text-anchor": "middle" }, rec); rt.textContent = "rec";
+  var heads = [], headTimes = [];
+  for (var h = 1; h <= 3; h++) {
+    var hg = el("g", { "class": "head" }, tape);
+    el("rect", { x: headX[h] - 26, y: 52, width: 52, height: 34, rx: 5 }, hg);
+    var hn = el("text", { "class": "hn", x: headX[h], y: 74, "text-anchor": "middle" }, hg); hn.textContent = "H" + h;
+    var ht = el("text", { x: headX[h], y: 108, "text-anchor": "middle" }, tape);
+    headTimes.push(ht); heads.push(hg);
+  }
+  var spr = el("g", { "class": "spring" }, tape);
+  el("rect", { x: 440, y: 120, width: 110, height: 38, rx: 6 }, spr);
+  var st = el("text", { x: 495, y: 144, "text-anchor": "middle" }, spr); st.textContent = "spring";
+  el("path", { d: "M400 86 V150 H40 V88", fill: "none", stroke: "currentColor", "stroke-dasharray": "5 4", opacity: 0.45 }, tape);
+  var fbt = el("text", { x: 220, y: 144, "text-anchor": "middle", opacity: 0.6 }, tape); fbt.textContent = "feedback × intensity";
+
+  var rep = document.getElementById("rep");
+  function repMs() {
+    var t = rep.value / 10000;
+    return 10 + 2490 * Math.pow(t, 2.5);
+  }
+  function fmt(ms) { return ms >= 1000 ? (ms / 1000).toFixed(2) + " s" : Math.round(ms) + " ms"; }
+  function updateTimes() {
+    var d = repMs();
+    document.getElementById("rep-val").textContent = fmt(d) + " (head 1)";
+    headTimes.forEach(function (t, i) { t.textContent = fmt(d * (i + 1)); });
+  }
+  rep.addEventListener("input", updateTimes);
+
+  /* modes table */
+  var mt = document.getElementById("modes-table");
+  var thead = "<thead><tr><th>mode</th>";
+  for (var i = 1; i <= 12; i++) thead += '<th data-m="' + i + '">' + i + "</th>";
+  thead += "</tr></thead><tbody>";
+  ["head 1", "head 2", "head 3", "spring"].forEach(function (lab, r) {
+    thead += "<tr><td>" + lab + "</td>";
+    for (var j = 1; j <= 12; j++) {
+      var d = MODES[j - 1], on = r < 3 ? d.h.indexOf(r + 1) >= 0 : d.r;
+      thead += '<td data-m="' + j + '">' + (on ? '<span class="mk" aria-label="yes">●</span>' : '<span aria-label="no" style="opacity:.3">·</span>') + "</td>";
+    }
+    thead += "</tr>";
+  });
+  mt.innerHTML = thead + "</tbody>";
+
+  function setMode(mm) {
+    modeSel = mm;
+    var d = MODES[mm - 1];
+    ticks.forEach(function (g) { g.classList.toggle("on", +g.getAttribute("data-m") === mm); });
+    var ang = -135 + (mm - 0.5) * 22.5;
+    dialPtr.setAttribute("transform", "rotate(" + ang + " " + cx + " " + cy + ")");
+    heads.forEach(function (hg, i) { hg.classList.toggle("on", d.h.indexOf(i + 1) >= 0); });
+    spr.classList.toggle("on", d.r);
+    document.getElementById("mode-readout").textContent = "Mode " + mm + " · " + modeName(mm);
+    document.getElementById("mode-note").textContent = NOTES[mm] || "";
+    mt.querySelectorAll("[data-m]").forEach(function (c) { c.classList.toggle("on", +c.getAttribute("data-m") === mm); });
+    if (layer === "base") setPointers();
+  }
+
+  /* ---------------- chart ---------------- */
+  var BANDS = ["100–400 Hz", "0.4–1.5 kHz", "1.5–4 kHz", "4–8 kHz"];
+  var DATA = [
+    { name: "Dub spring", ref: [3.05, 3.19, 2.81, 2.23], ours: [2.96, 2.96, 2.66, 2.16] },
+    { name: "Dark spring", ref: [3.25, 2.99, 2.83, 2.42], ours: [3.00, 2.91, 2.40, 1.95] }
+  ];
+  var tip = document.getElementById("tip");
+  function showTip(e, html) {
+    tip.innerHTML = html; tip.style.opacity = 1;
+    var x = e.clientX, y = e.clientY;
+    if (x === undefined) { var b = e.target.getBoundingClientRect(); x = b.left + b.width / 2; y = b.top; }
+    tip.style.left = Math.min(x + 12, window.innerWidth - 220) + "px";
+    tip.style.top = (y - 44) + "px";
+  }
+  function hideTip() { tip.style.opacity = 0; }
+  var charts = document.getElementById("charts");
+  DATA.forEach(function (sp) {
+    var W = 440, H = 250, L = 34, R = 8, T = 30, B = 40, max = 3.5;
+    var div = document.createElement("div"); div.className = "chart"; charts.appendChild(div);
+    var svg = el("svg", { viewBox: "0 0 " + W + " " + H, role: "img", "aria-label": sp.name + ": decay time RT60 in seconds per band, measured Magnetic IR against the Tarab spring" });
+    div.appendChild(svg);
+    var title = el("text", { "class": "t", x: L, y: 16 }, svg); title.textContent = sp.name + " · RT60, seconds";
+    var grid = el("g", { "class": "grid" }, svg);
+    var ph = H - T - B;
+    [0, 1, 2, 3].forEach(function (v) {
+      var y = T + ph - v / max * ph;
+      el("line", { x1: L, x2: W - R, y1: y, y2: y }, grid);
+      var tl = el("text", { x: L - 8, y: y + 4, "text-anchor": "end" }, svg); tl.textContent = v;
+    });
+    var gw = (W - L - R) / BANDS.length, bw = 26, gap = 2;
+    BANDS.forEach(function (bname, i) {
+      var gx = L + gw * i + gw / 2;
+      [["ref", "Magnetic IR", -1], ["ours", "Tarab spring", 1]].forEach(function (s) {
+        var v = sp[s[0]][i], h = v / max * ph;
+        var x = s[2] < 0 ? gx - bw - gap / 2 : gx + gap / 2, y0 = T + ph, y = y0 - h, r = 4;
+        var g = el("g", { "class": "bar", tabindex: 0, "aria-label": sp.name + ", " + bname + ", " + s[1] + ": " + v.toFixed(2) + " s" }, svg);
+        el("path", { d: "M" + x + " " + y0 + " V" + (y + r) + " Q" + x + " " + y + " " + (x + r) + " " + y + " H" + (x + bw - r) + " Q" + (x + bw) + " " + y + " " + (x + bw) + " " + (y + r) + " V" + y0 + " Z", fill: s[0] === "ref" ? "var(--s-ref)" : "var(--s-ours)" }, g);
+        el("rect", { x: x - 2, y: T, width: bw + 4, height: ph, fill: "transparent" }, g);
+        var html = "<b>" + sp.name + "</b> · " + bname + "<br>" + s[1] + ": " + v.toFixed(2) + " s";
+        g.addEventListener("mousemove", function (e) { showTip(e, html); });
+        g.addEventListener("mouseleave", hideTip);
+        g.addEventListener("focus", function (e) { showTip(e, html); });
+        g.addEventListener("blur", hideTip);
+        if (i === 0) {
+          var dl = el("text", { x: x + bw / 2, y: y - 6, "text-anchor": "middle" }, svg);
+          dl.textContent = s[0] === "ref" ? "IR" : "ours";
+        }
+      });
+      var bl = el("text", { x: gx, y: H - 18, "text-anchor": "middle" }, svg); bl.textContent = bname;
+    });
+  });
+  var rows = "<thead><tr><th>spring</th><th>band</th><th>Magnetic IR</th><th>Tarab</th><th>difference</th></tr></thead><tbody>";
+  DATA.forEach(function (sp) {
+    BANDS.forEach(function (b, i) {
+      var d = (sp.ours[i] - sp.ref[i]) / sp.ref[i] * 100;
+      rows += "<tr><td>" + sp.name + "</td><td>" + b + '</td><td class="num">' + sp.ref[i].toFixed(2) + ' s</td><td class="num">' + sp.ours[i].toFixed(2) + ' s</td><td class="num">' + (d > 0 ? "+" : "") + d.toFixed(0) + " %</td></tr>";
+    });
+  });
+  document.getElementById("rt-table").innerHTML = rows + "</tbody>";
+
+  /* arrow colour follows the theme accent */
+  var acc = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim();
+  document.querySelectorAll(".arrow-acc").forEach(function (p) { if (acc) p.setAttribute("fill", acc); });
+
+  /* copy buttons */
+  document.querySelectorAll(".copy").forEach(function (b) {
+    b.addEventListener("click", function () {
+      var txt = document.getElementById(b.getAttribute("data-copy")).textContent;
+      try {
+        navigator.clipboard.writeText(txt).then(function () { b.textContent = "Copied"; setTimeout(function () { b.textContent = "Copy"; }, 1400); },
+          function () { b.textContent = "Select and copy"; });
+      } catch (e) { b.textContent = "Select and copy"; }
+    });
+  });
+
+  setMode(5);
+  setLayer("base");
+  updateTimes();
+})();
+</script>
+</body>
+</html>
