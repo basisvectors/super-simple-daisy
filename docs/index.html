@@ -310,11 +310,13 @@ footer { font-size: .85rem; color: var(--muted); display: grid; gap: 6px; }
   async function flash(item, label) {
     busy = true; refresh();
     setProgress(0, 0); logEl.textContent = "";
+    /* the manifest stores addresses as hex strings ("0x08000000") */
+    const address = typeof item.address === "string" ? parseInt(item.address, 16) : item.address;
     let dev = null;
     try {
       const data = await loadImage(item);
       setStatus("Pick the DFU device in the browser's list…");
-      dev = await openDfu(item.address);
+      dev = await openDfu(address);
       dev.logInfo = (m) => log(m);
       dev.logWarning = (m) => log("warning: " + m);
       dev.logError = (m) => log("error: " + m);
@@ -329,12 +331,12 @@ footer { font-size: .85rem; color: var(--muted); display: grid; gap: 6px; }
       };
       await dev.open();
       const xfer = await transferSize(dev);
-      log("Transfer size " + xfer + " bytes, writing " + data.byteLength + " bytes at " + hex(item.address));
+      log("Transfer size " + xfer + " bytes, writing " + data.byteLength + " bytes at " + hex(address));
       try {
         const st = await dev.getStatus();
         if (st.state === dfu.dfuERROR) await dev.clearStatus();
       } catch (e) { log("Couldn't read the device state: " + e); }
-      dev.startAddress = item.address;
+      dev.startAddress = address;
       await dev.do_download(xfer, data, true);
       setProgress(1, 1);
       setStatus("Done. " + label + " is on the module and it has restarted.", "ok");
