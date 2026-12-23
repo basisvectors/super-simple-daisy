@@ -319,7 +319,13 @@ footer { font-size: .85rem; color: var(--muted); display: grid; gap: 6px; }
       dev = await openDfu(address);
       dev.logInfo = (m) => log(m);
       dev.logWarning = (m) => log("warning: " + m);
-      dev.logError = (m) => log("error: " + m);
+      let manifesting = false;
+      /* after the last byte the module reboots into the new firmware, so its
+       * final status poll fails: expected, the same as dfu-util's
+       * get_status error. Don't show that as an error. */
+      dev.logError = (m) => log(manifesting && /GETSTATUS|transfer error|disconnected|unavailable/i.test(String(m))
+        ? "Module restarted into the new firmware (no final status reply, which is normal)."
+        : "error: " + m);
       dev.logDebug = () => {};
       dev.logProgress = (done, total) => { setProgress(done, total); };
       const origInfo = dev.logInfo;
@@ -327,7 +333,7 @@ footer { font-size: .85rem; color: var(--muted); display: grid; gap: 6px; }
         origInfo(m);
         if (/Erasing/.test(m)) setStatus("Erasing…");
         else if (/Copying/.test(m)) setStatus("Writing " + label + "…");
-        else if (/Manifesting/.test(m)) setStatus("Finishing…");
+        else if (/Manifesting/.test(m)) { manifesting = true; setStatus("Finishing…"); }
       };
       await dev.open();
       const xfer = await transferSize(dev);
