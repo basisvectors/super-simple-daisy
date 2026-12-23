@@ -1,0 +1,4 @@
+{
+  "name": "Super Simple Texture",
+  "summary": "Mutable Instruments Beads granular texture processor. Runs from the Daisy bootloader. Not yet tested on hardware."
+}
