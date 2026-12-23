@@ -154,6 +154,7 @@ footer { font-size: .85rem; color: var(--muted); display: grid; gap: 6px; }
   const REPO = "https://github.com/basisvectors/super-simple-daisy";
   const ST_VID = 0x0483, DFU_PID = 0xdf11;
   const INTERNAL = 0x08000000, QSPI = 0x90040000;
+  const FEATURED = "tarab-tape-delay"; /* listed first and selected on load */
 
   const $ = (id) => document.getElementById(id);
   const list = $("fw-list"), logEl = $("log"), statusEl = $("status"), bar = $("bar");
@@ -245,8 +246,11 @@ footer { font-size: .85rem; color: var(--muted); display: grid; gap: 6px; }
     .then((m) => {
       manifest = m;
       list.textContent = "";
-      m.firmwares.forEach((fw) => list.appendChild(card(fw)));
+      const fws = m.firmwares.slice().sort((a, b) => (b.id === FEATURED) - (a.id === FEATURED));
+      fws.forEach((fw) => list.appendChild(card(fw)));
       list.appendChild(customCard());
+      const featured = $("fw-" + FEATURED);
+      if (featured) featured.checked = true;
       const when = new Date(m.generated);
       $("built").textContent = "Firmware files built " + when.toLocaleString() + ".";
       refresh();
