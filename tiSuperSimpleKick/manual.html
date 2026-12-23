@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Super Simple Kick Manual</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  /* layout: one column, the panel drawing pinned at the top of the controls
+     section, every table collapses to stacked rows on a phone */
+  --bg: #f4f3f0;
+  --panel: #ffffff;
+  --ink: #1c1b19;
+  --muted: #6b6762;
+  --line: #dcd9d3;
+  --accent: #d9341a;      /* the module's red button caps */
+  --accent-ink: #ffffff;
+  --soft: #fbe9e4;
+  --font-display: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+  --font-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #141413; --panel: #1e1d1b; --ink: #ece9e3; --muted: #a39e96;
+    --line: #35332f; --accent: #ff5a3c; --accent-ink: #141413; --soft: #33201b;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #141413; --panel: #1e1d1b; --ink: #ece9e3; --muted: #a39e96;
+  --line: #35332f; --accent: #ff5a3c; --accent-ink: #141413; --soft: #33201b;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  background: var(--bg); color: var(--ink);
+  font-family: var(--font-body); font-size: 16px; line-height: 1.5;
+  padding: 20px 16px 48px;
+}
+main { max-width: 720px; margin: 0 auto; }
+h1, h2, h3 { font-family: var(--font-display); text-wrap: balance; line-height: 1.2; }
+h1 { font-size: 28px; margin: 0 0 4px; font-weight: 600; }
+h2 { font-size: 20px; margin: 40px 0 12px; font-weight: 600; padding-top: 12px; border-top: 1px solid var(--line); }
+h3 { font-size: 16px; margin: 20px 0 8px; font-weight: 600; }
+p { margin: 0 0 12px; max-width: 65ch; }
+.eyebrow { font-family: var(--font-display); font-size: 13px; color: var(--muted); letter-spacing: 0.04em; }
+.meta { display: flex; flex-wrap: wrap; gap: 8px 16px; font-size: 14px; color: var(--muted); margin: 10px 0 0; }
+.chip { display: inline-block; font-family: var(--font-display); font-size: 12px; padding: 2px 8px; border-radius: 999px; background: var(--soft); color: var(--accent); border: 1px solid var(--accent); }
+.k { font-family: var(--font-display); font-weight: 600; }
+code, pre { font-family: var(--font-display); font-size: 14px; }
+pre { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; overflow-x: auto; margin: 0 0 12px; }
+table { width: 100%; border-collapse: collapse; margin: 0 0 16px; font-size: 15px; }
+th, td { text-align: left; vertical-align: top; padding: 8px 10px 8px 0; border-bottom: 1px solid var(--line); }
+th { font-family: var(--font-display); font-weight: 600; font-size: 13px; color: var(--muted); }
+td:first-child { white-space: nowrap; }
+.num { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--ink); color: var(--bg); font-family: var(--font-display); font-size: 13px; font-weight: 600; margin-right: 6px; }
+.panelwrap { display: grid; grid-template-columns: 180px 1fr; gap: 16px 20px; align-items: start; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px; }
+.panelwrap svg { width: 100%; height: auto; display: block; }
+.tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 12px; }
+.tabs button {
+  font-family: var(--font-display); font-size: 13px; padding: 6px 10px; border-radius: 6px;
+  border: 1px solid var(--line); background: var(--bg); color: var(--ink); cursor: pointer;
+}
+.tabs button[aria-selected="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.tabs button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.legend { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 15px; }
+.legend li { display: grid; grid-template-columns: 30px 1fr; gap: 6px; align-items: baseline; }
+.legend .r { color: var(--muted); font-size: 14px; }
+.note { border-left: 3px solid var(--accent); padding: 4px 12px; margin: 12px 0 16px; background: var(--panel); border-radius: 0 8px 8px 0; }
+.flow { display: grid; gap: 6px; font-family: var(--font-display); font-size: 13px; margin: 0 0 16px; }
+.flow div { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; }
+.flow div span { color: var(--muted); }
+.recipes { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
+.recipe { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+.recipe h3 { margin: 0 0 6px; }
+.recipe table { margin: 0; font-size: 14px; }
+.recipe td { padding: 4px 8px 4px 0; border-bottom: none; }
+.recipe p { font-size: 14px; color: var(--muted); margin: 6px 0 0; }
+@media (max-width: 480px) {
+  .panelwrap { grid-template-columns: 1fr; }
+  .panelwrap svg { max-width: 220px; margin: 0 auto; }
+  th, td { padding: 6px 8px 6px 0; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .knob { transition: transform 240ms ease; }
+}
+</style>
+</head>
+<body>
+<main>
+  <div class="eyebrow">supersimple daisy · firmware</div>
+  <h1>Super Simple Kick</h1>
+  <p>A kick drum for the supersimple daisy in the spirit of the Shakmat Battering Ram: one sine, a two‑knob pitch envelope, fold or clip drive. Everything a techno kick needs is on the plain knobs.</p>
+  <div class="meta">
+    <span>build 2026‑11‑27 · 89.7 kB · internal flash</span>
+    <span class="chip">fold reworked 2026‑11‑27 · not yet heard</span>
+  </div>
+
+  <h2>Panel</h2>
+  <div class="panelwrap">
+    <svg id="ssd-panel" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 50.95 128.65" font-family="IBM Plex Mono, ui-monospace, Menlo, monospace" aria-label="Front panel drawing">
+      <rect width="50.95" height="128.65" rx="0.6" fill="#111113"/>
+      <rect x="5.18" y="1.83" width="4.8" height="2.5" rx="1.25" fill="#ffffff"/>
+      <rect x="40.98" y="1.83" width="4.8" height="2.5" rx="1.25" fill="#ffffff"/>
+      <rect x="5.18" y="124.33" width="4.8" height="2.5" rx="1.25" fill="#ffffff"/>
+      <rect x="40.98" y="124.33" width="4.8" height="2.5" rx="1.25" fill="#ffffff"/>
+      <g class="knob" data-k="1" transform="rotate(0 25.48 15.12)"><circle cx="25.48" cy="15.12" r="5.3" fill="#151516" stroke="#000" stroke-width="0.8" stroke-dasharray="0.42 0.42"/><circle cx="25.48" cy="15.12" r="3.95" fill="#1c1c1e" stroke="#000" stroke-width="0.25"/><rect x="25.2" y="11.72" width="0.56" height="3.1" rx="0.2" fill="#f2f2f2"/></g>
+      <g class="knob" data-k="2" transform="rotate(0 15.23 36.62)"><circle cx="15.23" cy="36.62" r="5.3" fill="#151516" stroke="#000" stroke-width="0.8" stroke-dasharray="0.42 0.42"/><circle cx="15.23" cy="36.62" r="3.95" fill="#1c1c1e" stroke="#000" stroke-width="0.25"/><rect x="14.95" y="33.22" width="0.56" height="3.1" rx="0.2" fill="#f2f2f2"/></g>
+      <g class="knob" data-k="3" transform="rotate(0 35.73 36.62)"><circle cx="35.73" cy="36.62" r="5.3" fill="#151516" stroke="#000" stroke-width="0.8" stroke-dasharray="0.42 0.42"/><circle cx="35.73" cy="36.62" r="3.95" fill="#1c1c1e" stroke="#000" stroke-width="0.25"/><rect x="35.45" y="33.22" width="0.56" height="3.1" rx="0.2" fill="#f2f2f2"/></g>
+      <g class="knob" data-k="4" transform="rotate(0 10.23 60.12)"><circle cx="10.23" cy="60.12" r="5.3" fill="#151516" stroke="#000" stroke-width="0.8" stroke-dasharray="0.42 0.42"/><circle cx="10.23" cy="60.12" r="3.95" fill="#1c1c1e" stroke="#000" stroke-width="0.25"/><rect x="9.95" y="56.72" width="0.56" height="3.1" rx="0.2" fill="#f2f2f2"/></g>
+      <g class="knob" data-k="5" transform="rotate(0 25.48 60.12)"><circle cx="25.48" cy="60.12" r="5.3" fill="#151516" stroke="#000" stroke-width="0.8" stroke-dasharray="0.42 0.42"/><circle cx="25.48" cy="60.12" r="3.95" fill="#1c1c1e" stroke="#000" stroke-width="0.25"/><rect x="25.2" y="56.72" width="0.56" height="3.1" rx="0.2" fill="#f2f2f2"/></g>
+      <g class="knob" data-k="6" transform="rotate(0 40.73 60.12)"><circle cx="40.73" cy="60.12" r="5.3" fill="#151516" stroke="#000" stroke-width="0.8" stroke-dasharray="0.42 0.42"/><circle cx="40.73" cy="60.12" r="3.95" fill="#1c1c1e" stroke="#000" stroke-width="0.25"/><rect x="40.45" y="56.72" width="0.56" height="3.1" rx="0.2" fill="#f2f2f2"/></g>
+      <rect id="btn-a" x="2.93" y="47.5" width="4.6" height="4.6" rx="0.5" fill="#e2361b"/>
+      <rect id="btn-b" x="43.43" y="47.5" width="4.6" height="4.6" rx="0.5" fill="#e2361b"/>
+      <circle id="led-l" cx="5.25" cy="29.95" r="1.4" fill="#3a0805"/>
+      <circle id="led-r" cx="45.75" cy="29.95" r="1.4" fill="#3a0805"/>
+      <g fill="#b9bcc0">
+        <circle cx="5.73" cy="85.4" r="3"/><circle cx="25.73" cy="85.4" r="3"/><circle cx="45.73" cy="85.4" r="3"/>
+        <circle cx="5.73" cy="98" r="3"/><circle cx="15.73" cy="98" r="3"/><circle cx="25.73" cy="98" r="3"/><circle cx="35.73" cy="98" r="3"/><circle cx="45.73" cy="98" r="3"/>
+        <circle cx="5.73" cy="112.4" r="3"/><circle cx="15.73" cy="112.4" r="3"/><circle cx="25.73" cy="112.4" r="3"/><circle cx="35.73" cy="112.4" r="3"/><circle cx="45.73" cy="112.4" r="3"/>
+      </g>
+      <g fill="#050505">
+        <circle cx="5.73" cy="85.4" r="1.55"/><circle cx="25.73" cy="85.4" r="1.55"/><circle cx="45.73" cy="85.4" r="1.55"/>
+        <circle cx="5.73" cy="98" r="1.55"/><circle cx="15.73" cy="98" r="1.55"/><circle cx="25.73" cy="98" r="1.55"/><circle cx="35.73" cy="98" r="1.55"/><circle cx="45.73" cy="98" r="1.55"/>
+        <circle cx="5.73" cy="112.4" r="1.55"/><circle cx="15.73" cy="112.4" r="1.55"/><circle cx="25.73" cy="112.4" r="1.55"/><circle cx="35.73" cy="112.4" r="1.55"/><circle cx="45.73" cy="112.4" r="1.55"/>
+      </g>
+      <g fill="#ececec" font-weight="400" text-anchor="middle" dominant-baseline="central">
+        <text x="25.5" y="6.3" font-size="3.9">1</text>
+        <text x="15.6" y="27.9" font-size="3.9">2</text>
+        <text x="35.6" y="27.9" font-size="3.9">3</text>
+        <text x="10.2" y="69.1" font-size="3.9">4</text>
+        <text x="25.5" y="69.1" font-size="3.9">5</text>
+        <text x="40.8" y="69.1" font-size="3.9">6</text>
+        <text x="5.73" y="91.2" font-size="2.5">gIn1</text>
+        <text x="25.73" y="91.2" font-size="2.5">gIn2</text>
+        <text x="45.73" y="91.2" font-size="2.5">6</text>
+        <text x="5.73" y="104.7" font-size="2.5">2</text>
+        <text x="15.73" y="104.7" font-size="2.5">3</text>
+        <text x="25.73" y="104.7" font-size="2.5">1</text>
+        <text x="35.73" y="104.7" font-size="2.5">4</text>
+        <text x="45.73" y="104.7" font-size="2.5">5</text>
+        <text x="5.73" y="118.4" font-size="2.5">inL</text>
+        <text x="15.73" y="118.4" font-size="2.5">inR</text>
+        <text x="25.73" y="118.4" font-size="2.5">gOut</text>
+        <text x="35.73" y="118.4" font-size="2.5">outL</text>
+        <text x="45.73" y="118.4" font-size="2.5">outR</text>
+        <text x="25.5" y="47.2" font-size="2.6" font-weight="600">/.\_/*\</text>
+        <text x="25.5" y="49.6" font-size="2.6" font-weight="600">(  o.o  )</text>
+        <text x="25.5" y="51.8" font-size="2.6" font-weight="600">&gt;  ^  &lt;</text>
+      </g>
+      <g fill="#ececec" font-size="2.7" font-weight="600" dominant-baseline="central">
+        <text x="2.8" y="74.1">tarab</text><text x="2.8" y="77.0">instruments</text>
+        <text x="48.8" y="74.1" text-anchor="end">supersimple</text><text x="48.8" y="77.0" text-anchor="end">daisy</text>
+      </g>
+      <!-- live layer labels, filled by script -->
+      <g id="labels" fill="#ffb347" font-size="2.4" font-weight="600" text-anchor="middle" dominant-baseline="central">
+        <text x="25.48" y="22.6" data-k="1"></text>
+        <text x="15.23" y="44.1" data-k="2"></text>
+        <text x="35.73" y="44.1" data-k="3"></text>
+        <text x="10.23" y="53.2" data-k="4"></text>
+        <text x="25.48" y="53.7" data-k="5"></text>
+        <text x="40.73" y="53.2" data-k="6"></text>
+      </g>
+    </svg>
+    <div>
+      <div class="tabs" role="tablist" aria-label="Knob layer">
+        <button role="tab" aria-selected="true" data-layer="base">Plain knobs</button>
+        <button role="tab" aria-selected="false" data-layer="shape">Hold LEFT</button>
+        <button role="tab" aria-selected="false" data-layer="setup">Hold RIGHT</button>
+        <button role="tab" aria-selected="false" data-layer="start">Starting point</button>
+      </div>
+      <ul class="legend" id="legend"></ul>
+      <p id="layer-note" style="font-size:14px;color:var(--muted);margin:12px 0 0"></p>
+    </div>
+  </div>
+
+  <h2>Quick start</h2>
+  <ol>
+    <li>Flash it (see <a href="#flashing">Flashing</a>). Both LEDs blink twice at power‑up.</li>
+    <li>Patch a trigger into <span class="k">gIn1</span> and take audio from <span class="k">outL</span> or <span class="k">outR</span> (same signal on both).</li>
+    <li>Set the knobs to the <em>Starting point</em> tab above: 10 o'clock on 1, 2, 3 and 5, 11 o'clock on 4, 3 o'clock on 6.</li>
+    <li>No trigger handy? Tap the <span class="k">LEFT</span> button.</li>
+  </ol>
+  <div class="note"><p style="margin:0">Knobs catch on move. Entering a layer or flipping the drive type never jumps a value; a knob takes over once you move it a few percent.</p></div>
+
+  <h2>The five knobs</h2>
+  <table>
+    <tr><th>knob</th><th>name</th><th>what it does</th></tr>
+    <tr><td><span class="num">1</span><span class="k">DECAY</span></td><td>60 ms to 5 s</td><td>How long until the kick is silent. Short is punchy, long is a boom.</td></tr>
+    <tr><td><span class="num">2</span><span class="k">PITCH</span></td><td>C1 to C3</td><td>Base frequency, C2 at centre (about 65 Hz). Techno kicks live around 10 o'clock, 45 to 50 Hz.</td></tr>
+    <tr><td><span class="num">3</span><span class="k">DEPTH</span></td><td>1.5 to 250 ms</td><td>How long the pitch sweep takes. At minimum the sweep is over in two cycles and becomes a click. Turned up it becomes a 909‑style bend.</td></tr>
+    <tr><td><span class="num">4</span><span class="k">CLICK</span></td><td>0 to 5 octaves</td><td>How far the pitch sweeps. The bottom half of the knob covers about one octave, the top half runs out to clicks.</td></tr>
+    <tr><td><span class="num">5</span><span class="k">DRIVE</span></td><td>amount</td><td>Fold or clip, chosen with the RIGHT button. FOLD is a wavefolder running alongside the clean sine. It only adds harmonics, with an octave-heavy flavour, so the sub stays at full weight at every setting. Up to 10 o'clock it adds bite that cuts through a mix; from noon it is properly wavefoldy. The folding follows the hit, so the harmonics last into the body. A limiter after it compresses the hit, making the kick sound longer and denser. CLIP is the squashed alternative for long rumbles.</td></tr>
+    <tr><td><span class="num">6</span><span class="k">LEVEL</span></td><td>output</td><td>Output level, and the floor when a velocity CV is patched into jack 6.</td></tr>
+  </table>
+  <p><span class="k">CLICK</span> and <span class="k">DEPTH</span> are one envelope. There is no noise in the basic sound: the click is the sine falling several octaves in a couple of milliseconds. That is the Battering Ram's trick and it is why every combination of these knobs still sounds like a kick.</p>
+
+  <h2>Jacks</h2>
+  <table>
+    <tr><th>jack</th><th>function</th></tr>
+    <tr><td><span class="k">gIn1</span></td><td>Trigger, rising edge. In gate mode (hold RIGHT, knob 1 past half) the kick holds while the gate is high, then decays.</td></tr>
+    <tr><td><span class="k">gIn2</span></td><td>Accent. If it is high at the moment of the trigger, velocity goes to maximum and ACCENT amount of drive is added to that hit.</td></tr>
+    <tr><td><span class="k">2</span></td><td>V/OCT, 1 V per octave, 0 V = the PITCH knob as set. Not an attenuator: it adds to the knob.</td></tr>
+    <tr><td><span class="k">6</span></td><td>Velocity, 0 to 5 V, sampled at the trigger. The LEVEL knob is the level at 0 V and the CV adds on top. Moving it mid‑note does nothing until the next hit, so a ringing tail never warbles.</td></tr>
+    <tr><td><span class="k">1 3 4 5</span></td><td>CV for DECAY, DEPTH, CLICK and DRIVE. Each sums into its knob, ±5 V is the full knob range.</td></tr>
+    <tr><td><span class="k">gOut</span></td><td>Duck gate: high while the kick is audibly ringing. Patch it to a VCA or a slew limiter to sidechain a bass or pad.</td></tr>
+    <tr><td><span class="k">outL / outR</span></td><td>The kick, mono on both.</td></tr>
+    <tr><td><span class="k">inL / inR</span></td><td>Unused.</td></tr>
+  </table>
+
+  <h2>Buttons and LEDs</h2>
+  <table>
+    <tr><th></th><th>tap</th><th>hold</th></tr>
+    <tr><td><span class="k">LEFT</span></td><td>Manual trigger.</td><td>Shape layer on the knobs. Left LED blinks.</td></tr>
+    <tr><td><span class="k">RIGHT</span></td><td>Drive type: FOLD or CLIP.</td><td>Setup layer on the knobs. Left LED blinks faster.</td></tr>
+  </table>
+  <p>Right LED off = FOLD, on = CLIP. Left LED flashes on every trigger.</p>
+
+  <h2>Hold LEFT: shape</h2>
+  <table>
+    <tr><th>knob</th><th>name</th><th>what it does</th></tr>
+    <tr><td><span class="num">1</span><span class="k">PUNCH</span></td><td>0.2 to 15 ms</td><td>Attack time. Short is a hard transient, long rounds the front off.</td></tr>
+    <tr><td><span class="num">2</span><span class="k">FINE</span></td><td>±1 semitone</td><td>Fine tune around the PITCH knob.</td></tr>
+    <tr><td><span class="num">3</span><span class="k">SWEEP CURVE</span></td><td>exp to soft</td><td>Shape of the pitch envelope. Fully left is pure exponential like the Ram; turned up the initial drop is slower, more 808.</td></tr>
+    <tr><td><span class="num">4</span><span class="k">TRANSIENT</span></td><td>amount</td><td>A short filtered noise burst on top of the click, for a beater sound. Off at minimum.</td></tr>
+    <tr><td><span class="num">5</span><span class="k">DRIVE BLEND</span></td><td>fold to clip</td><td>Continuous morph between the two drive types. The RIGHT tap snaps this to either end.</td></tr>
+    <tr><td><span class="num">6</span><span class="k">TONE</span></td><td>20 kHz to 300 Hz</td><td>Lowpass after the drive. Shaves the fizz off a clipped kick.</td></tr>
+  </table>
+
+  <h2>Hold RIGHT: setup</h2>
+  <table>
+    <tr><th>knob</th><th>name</th><th>what it does</th></tr>
+    <tr><td><span class="num">1</span><span class="k">GATE MODE</span></td><td>below half: trigger · above: gate</td><td>Gate mode holds the kick at full level while gIn1 is high. With V/OCT in jack 2 that makes it a sub bass voice.</td></tr>
+    <tr><td><span class="num">2</span><span class="k">PITCH RANGE</span></td><td>below half: 2 oct · above: 5 oct</td><td>PITCH knob spans C1 to C3, or C0 to C5.</td></tr>
+    <tr><td><span class="num">3</span><span class="k">HPF</span></td><td>off, then 20 to 120 Hz</td><td>A 3rd‑order low‑cut. The Ram's reason for it: infrasonics eat headroom. Try 30 Hz with long decays.</td></tr>
+    <tr><td><span class="num">4</span><span class="k">ACCENT</span></td><td>amount</td><td>How much drive an accent on gIn2 adds.</td></tr>
+    <tr><td><span class="num">5</span><span class="k">VEL → DRIVE</span></td><td>0 to 1</td><td>How much of velocity feeds the drive stage instead of the output level. At 0 velocity is level only, like the Ram. Up, soft hits are also cleaner, like hitting an analog stage softer.</td></tr>
+    <tr><td><span class="num">6</span><span class="k">OUT TRIM</span></td><td>−12 to 0 dB</td><td>Output trim for matching other modules.</td></tr>
+  </table>
+
+  <h2>Recipes</h2>
+  <div class="recipes">
+    <div class="recipe"><h3>Techno kick</h3>
+      <table><tr><td>DECAY</td><td>10 o'clock</td></tr><tr><td>PITCH</td><td>10 o'clock</td></tr><tr><td>DEPTH</td><td>10 o'clock</td></tr><tr><td>CLICK</td><td>11 o'clock</td></tr><tr><td>DRIVE</td><td>10 o'clock, FOLD</td></tr></table>
+      <p>The default. Push DRIVE for density, CLICK for attack.</p></div>
+    <div class="recipe"><h3>Rumble</h3>
+      <table><tr><td>DECAY</td><td>2 o'clock</td></tr><tr><td>DEPTH</td><td>12 o'clock</td></tr><tr><td>CLICK</td><td>10 o'clock</td></tr><tr><td>DRIVE</td><td>1 o'clock, CLIP</td></tr><tr><td>HPF</td><td>10 o'clock (setup 3)</td></tr><tr><td>TONE</td><td>11 o'clock (shape 6)</td></tr></table>
+      <p>Long, clipped, high‑passed so the sub does not eat the mix.</p></div>
+    <div class="recipe"><h3>909 bend</h3>
+      <table><tr><td>DEPTH</td><td>1 o'clock</td></tr><tr><td>CLICK</td><td>10 o'clock</td></tr><tr><td>DECAY</td><td>11 o'clock</td></tr><tr><td>DRIVE</td><td>9 o'clock, FOLD</td></tr></table>
+      <p>A slower, audible pitch drop. Add TRANSIENT for the beater.</p></div>
+    <div class="recipe"><h3>Sub bassline</h3>
+      <table><tr><td>GATE MODE</td><td>on (setup 1 past half)</td></tr><tr><td>jack 2</td><td>V/OCT from a sequencer</td></tr><tr><td>gIn1</td><td>gate</td></tr><tr><td>CLICK</td><td>8 o'clock</td></tr><tr><td>DECAY</td><td>9 o'clock</td></tr></table>
+      <p>Holds while the gate is high. A touch of CLICK gives each note a pluck.</p></div>
+    <div class="recipe"><h3>Ducking</h3>
+      <table><tr><td>gOut</td><td>to a slew limiter, then a VCA on the thing to duck (inverted)</td></tr></table>
+      <p>gOut is high while the kick rings, so the ducking follows DECAY.</p></div>
+    <div class="recipe"><h3>Rolls with dynamics</h3>
+      <table><tr><td>jack 6</td><td>velocity CV, 0 to 5 V</td></tr><tr><td>LEVEL</td><td>9 o'clock</td></tr><tr><td>VEL → DRIVE</td><td>2 o'clock (setup 5)</td></tr></table>
+      <p>Quiet hits are soft and clean, loud hits are loud and dirty.</p></div>
+  </div>
+
+  <h2>How it works</h2>
+  <p>This firmware is a study of the Shakmat Battering Ram, read from its user manual. The Ram has five sound knobs: Pitch, Decay, Click, Drive, and Depth. Its manual describes Click as "the amount of envelope applied to the pitch" and Depth as the decay of that pitch envelope, "very clicky" at minimum and "a typical 909 kick drum" turned up. So the Ram has no noise generator. The click is the pitch sweep. The drive has a green mode, "a complex two‑stage wavefolder that adds harmonics and compression," and a red mode "closer to clipping distortion." Velocity is 0 to 5 V, sampled at the trigger. Add a gate mode, a 30 Hz third‑order high‑pass and an envelope output, and that is the whole module.</p>
+  <h3>Signal path</h3>
+  <div class="flow">
+    <div>trigger <span>→ 1 ms fade if still ringing → phase reset, envelope restart, velocity sampled</span></div>
+    <div>pitch envelope <span>p(t) = exp(−t / DEPTH) · freq = f0 · 2^(CLICK octaves · p) · never above 6 kHz</span></div>
+    <div>sine <span>× amp envelope: PUNCH attack, exponential DECAY, hold in gate mode</span></div>
+    <div>drive <span>FOLD = asymmetric folder on the sine, harmonics only, added to the clean sine, depth following the hit → × envelope → tanh limiter · CLIP = gain into a soft‑knee clip · blended</span></div>
+    <div>+ TRANSIENT <span>filtered noise burst, 4 ms</span></div>
+    <div>TONE lowpass → HPF → 5 Hz DC block <span>→ × level × OUT TRIM → soft limiter → out</span></div>
+    <div>gOut <span>= envelope above −30 dB</span></div>
+  </div>
+  <p>The codec runs at 96 kHz. A single voice costs almost nothing, and a hard‑clipped sine that is sweeping through the kilohertz range during the click aliases audibly at 48 kHz.</p>
+  <h3>What is different from the Ram</h3>
+  <p>Added: a CV jack on DEPTH, the continuous fold‑to‑clip blend, TONE, TRANSIENT, an accent gate, sweep curve, adjustable HPF cutoff, velocity into drive. Missing: the envelope CV output (this panel has no CV out, gOut is the substitute), presets and store/recall, pitch lock. The Ram's knob tapers are the real craft in that module and its manual does not give them. The ones here are starting points to tune by ear: CLICK squared, DEPTH and DECAY exponential, DRIVE linear for fold and cubed for clip.</p>
+  <h3>Changed 2026‑11‑27</h3>
+  <p>The first build got buried in a mix, for two reasons. DaisySP's DC blocker has a fixed coefficient that, at this firmware's 96 kHz, acts as a 150 Hz high‑pass, so it was taking about 10 dB off the 49 Hz fundamental. It is replaced with a true 5 Hz blocker. And the old fold only acted on the first 40 ms, so the body of the hit was a bare sine with nothing above 49 Hz. At 10 o'clock the octave is now 13 dB under the fundamental instead of 33 to 60 dB.</p>
+
+  <h2 id="flashing">Flashing</h2>
+  <ol>
+    <li>Hold <span class="k">BOOT</span>, tap <span class="k">RESET</span>, release BOOT. The module is now in DFU mode.</li>
+    <li>In <code>tissd/tiSuperSimpleKick/</code> run:</li>
+  </ol>
+  <pre>make program-dfu</pre>
+  <p>It ends with <code>dfu-util: Error during download get_status</code> and <code>Error 74</code>. That is the leave‑and‑reset request, not the write. "File downloaded successfully" above it is the result. No bootloader is needed: the build is 68 % of internal flash.</p>
+  <h3>If something is wrong</h3>
+  <table>
+    <tr><td>Both LEDs strobe together, fast</td><td>An audio block ran over 90 % CPU. The voice is too heavy at 96 kHz. Note the settings and report them.</td></tr>
+    <tr><td>Both LEDs alternate fast forever</td><td>The voice did not fit its memory arena. Rebuild; this should not happen on a stock build.</td></tr>
+    <tr><td>No sound, left LED flashes on triggers</td><td>Check LEVEL (knob 6) and OUT TRIM (hold RIGHT, knob 6). Check that the velocity jack is not pulling the level down.</td></tr>
+    <tr><td>Kick is too high</td><td>PITCH is C2 at centre. Go to 10 o'clock, or use FINE.</td></tr>
+    <tr><td>Clicks on fast rolls</td><td>Should not happen: retriggers fade over 1 ms before restarting. If it does, report the DRIVE and DECAY settings.</td></tr>
+  </table>
+</main>
+<script>
+(function () {
+  var layers = {
+    base: {
+      note: 'Every CV jack sums into its knob, except jack 2 which is V/OCT and jack 6 which is velocity.',
+      labels: ['DECAY', 'PITCH', 'DEPTH', 'CLICK', 'DRIVE', 'LEVEL'],
+      ranges: ['60 ms – 5 s', 'C1 – C3, V/OCT on jack 2', 'sweep time 1.5 – 250 ms', 'sweep 0 – 5 oct', 'fold or clip', 'level, velocity on jack 6'],
+      angles: null
+    },
+    shape: {
+      note: 'Hold the LEFT button. The left LED blinks. Release to go back.',
+      labels: ['PUNCH', 'FINE', 'CURVE', 'TRANS', 'BLEND', 'TONE'],
+      ranges: ['attack 0.2 – 15 ms', '±1 semitone', 'sweep shape, exp → soft', 'noise transient', 'fold ← → clip', 'lowpass 20 kHz → 300 Hz'],
+      angles: null
+    },
+    setup: {
+      note: 'Hold the RIGHT button. The left LED blinks faster. A short tap instead flips FOLD / CLIP.',
+      labels: ['GATE', 'RANGE', 'HPF', 'ACCENT', 'VEL→DRV', 'TRIM'],
+      ranges: ['trig | gate (past half)', '2 oct | 5 oct (past half)', 'off → 20 – 120 Hz', 'drive added by gIn2', 'velocity into the drive', '−12 – 0 dB'],
+      angles: null
+    },
+    start: {
+      note: 'A straight techno kick. Drive type FOLD (right LED off).',
+      labels: ['DECAY', 'PITCH', 'DEPTH', 'CLICK', 'DRIVE', 'LEVEL'],
+      ranges: ["10 o'clock", "10 o'clock · ~48 Hz", "10 o'clock", "11 o'clock", "10 o'clock, FOLD", "3 o'clock"],
+      angles: [-60, -60, -60, -30, -60, 90]
+    }
+  };
+  var tabs = document.querySelectorAll('.tabs button');
+  var legend = document.getElementById('legend');
+  var note = document.getElementById('layer-note');
+  var labelEls = document.querySelectorAll('#labels text');
+  var knobs = document.querySelectorAll('.knob');
+  var centres = [[25.48,15.12],[15.23,36.62],[35.73,36.62],[10.23,60.12],[25.48,60.12],[40.73,60.12]];
+  function show(name) {
+    var L = layers[name];
+    tabs.forEach(function (b) { b.setAttribute('aria-selected', b.dataset.layer === name ? 'true' : 'false'); });
+    legend.innerHTML = '';
+    for (var i = 0; i < 6; i++) {
+      var li = document.createElement('li');
+      li.innerHTML = '<span class="num">' + (i + 1) + '</span><span><span class="k">' + L.labels[i] + '</span> <span class="r">' + L.ranges[i] + '</span></span>';
+      legend.appendChild(li);
+      labelEls[i].textContent = L.labels[i];
+      var a = L.angles ? L.angles[i] : 0;
+      knobs[i].setAttribute('transform', 'rotate(' + a + ' ' + centres[i][0] + ' ' + centres[i][1] + ')');
+    }
+    note.textContent = L.note;
+    document.getElementById('led-l').setAttribute('fill', (name === 'shape' || name === 'setup') ? '#ff3b1f' : '#3a0805');
+  }
+  tabs.forEach(function (b) { b.addEventListener('click', function () { show(b.dataset.layer); }); });
+  show('base');
+})();
+</script>
+</body>
+</html>

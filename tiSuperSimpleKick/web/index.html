@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Super Simple Kick demo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: an instrument you can play, terse panel print, no marketing.
+   IDEA: the module's own faceplate: six knobs in a 1-2-3 pyramid, two buttons, LEDs.
+   PICTURE: a large scope of the hit the current knobs make, redrawn as you turn them.
+   COLOUR and TYPE: aluminium panel, black print, one signal red for LEDs and trace; Barlow Condensed print, Barlow text.
+   LAYOUT: title row with Play; scope left, panel right; pattern under; stacks title, scope, panel, pattern below 900px. */
+:root{color-scheme:light dark;
+ --bg:light-dark(#f4f3f0,#0e0e0f);--panel:light-dark(#dedcd6,#1d1d20);--panel2:light-dark(#cfccc4,#2a2a2e);
+ --ink:light-dark(#151515,#efeeea);--mute:light-dark(#5b5953,#a3a19b);--red:light-dark(#d4111e,#ff3a3a);
+ --knob:light-dark(#1b1b1b,#0b0b0c);--knobhi:light-dark(#3a3a3a,#3b3b40);--line:light-dark(#b9b6ad,#38383d)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Barlow,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(4vw,16px);max-width:1240px;margin:0 auto}
+h1{font:700 clamp(32px,5vw,48px)/1.05 "Barlow Condensed",sans-serif;margin:0;text-wrap:balance}
+.lede{margin:6px 0 0;color:var(--mute);max-width:62ch}
+.top{display:flex;gap:16px;align-items:flex-end;justify-content:space-between;flex-wrap:wrap}
+.cta{display:flex;gap:10px;flex-wrap:wrap}
+button{font:600 17px/1 "Barlow Condensed",sans-serif;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:8px;min-height:44px;padding:0 18px;cursor:pointer}
+button:focus-visible,.knob:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+button.primary{background:var(--red);border-color:var(--red);color:#fff;min-width:120px}
+.main{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:20px;margin-top:22px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
+.fig{position:relative;min-height:340px;height:100%}
+.fig>canvas{position:absolute;inset:0;width:100%;height:100%}
+.readout{display:flex;gap:16px;flex-wrap:wrap;font:600 15px/1.2 "Barlow Condensed",sans-serif;color:var(--mute);margin-bottom:8px}
+.readout b{color:var(--ink);font-weight:700}
+.scopecard{display:flex;flex-direction:column}
+.scopecard .fig{flex:1}
+.tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;background:var(--panel2);border-radius:10px;padding:4px}
+.tabs button{border:0;background:transparent;font-size:15px;padding:0 6px}
+.tabs button[aria-selected=true]{background:var(--bg);box-shadow:0 1px 2px #0003}
+.knobs{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));row-gap:8px;margin:14px 0 6px}
+.k{grid-column:span 2;display:flex;flex-direction:column;align-items:center;text-align:center}
+.k.r1{grid-column:3/5}.k.r2a{grid-column:2/4}.k.r2b{grid-column:4/6}
+.knob{width:min(76px,20vw);aspect-ratio:1;touch-action:none;cursor:ns-resize;border-radius:50%}
+.knob svg{width:100%;height:100%;display:block}
+.kn{font:700 15px/1.1 "Barlow Condensed",sans-serif;margin-top:4px}
+.kv{font:500 14px/1.2 "Barlow Condensed",sans-serif;color:var(--mute);white-space:nowrap}
+.btns{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:10px;flex-wrap:wrap}
+.pb{display:flex;align-items:center;gap:10px}
+.round{width:56px;height:56px;border-radius:50%;padding:0;background:var(--knob);color:#fff;border:3px solid var(--knobhi);font-size:14px}
+.round:active{transform:translateY(1px)}
+.led{width:12px;height:12px;border-radius:50%;background:var(--panel2);border:1px solid var(--line);flex:none}
+.led.on{background:var(--red);border-color:var(--red);box-shadow:0 0 10px var(--red)}
+.lab{font:600 14px/1.15 "Barlow Condensed",sans-serif;color:var(--mute)}
+.lab b{display:block;color:var(--ink);font-size:16px}
+.seq{margin-top:20px}
+.row{display:flex;gap:14px 22px;flex-wrap:wrap;align-items:center}
+.steps{display:grid;grid-template-columns:repeat(16,minmax(0,1fr));gap:5px;margin:14px 0}
+.st{min-height:44px;padding:0;border-radius:6px;background:var(--panel2);border:2px solid transparent;font-size:12px;color:var(--mute)}
+.st:nth-child(4n+1){border-left-color:var(--line)}
+.st.on{background:var(--ink);color:var(--bg)}
+.st.acc{background:var(--red);color:#fff}
+.st.now{border-color:var(--red)}
+label.ctl{display:flex;align-items:center;gap:10px;font:600 16px/1.2 "Barlow Condensed",sans-serif;min-height:44px}
+input[type=range]{width:150px;accent-color:var(--red)}
+input[type=checkbox]{width:22px;height:22px;accent-color:var(--red)}
+select{font:500 16px Barlow,sans-serif;min-height:44px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 10px}
+.num{font-variant-numeric:tabular-nums;min-width:4.2em;display:inline-block}
+.notes{color:var(--mute);font-size:15px;max-width:72ch}
+.notes p{margin:6px 0}
+.hint{font-size:14px;color:var(--mute);margin:6px 0 0}
+@media(max-width:900px){.main{grid-template-columns:minmax(0,1fr)}.fig{min-height:220px}}
+@media(max-width:600px){.steps{grid-template-columns:repeat(8,minmax(0,1fr))}input[type=range]{width:120px}.round{width:48px;height:48px;font-size:12px}.btns{gap:6px}.pb{gap:6px}.lab{font-size:13px}.lab b{font-size:14px}.tabs button{font-size:14px;padding:0 2px}.kv{font-size:13px}}
+@media(prefers-reduced-motion:reduce){.led.on{box-shadow:none}}
+</style>
+</head>
+<body>
+<div class="band">
+  <div class="top">
+    <div>
+      <h1>Super Simple Kick</h1>
+      <p class="lede">The module's kick engine running in your browser. Turn the knobs and the scope redraws the hit they make.</p>
+    </div>
+    <div class="cta">
+      <button class="primary" id="play" aria-pressed="false">Play</button>
+      <button id="hit">Hit</button>
+    </div>
+  </div>
+
+  <div class="main">
+    <div class="card scopecard">
+      <div class="readout" id="readout"></div>
+      <div class="fig" id="fig"><canvas id="scope" aria-label="Waveform of one hit at the current settings" role="img"></canvas></div>
+    </div>
+
+    <div class="card">
+      <div class="tabs" role="tablist" id="tabs">
+        <button role="tab" aria-selected="true" data-l="0">Knobs</button>
+        <button role="tab" aria-selected="false" data-l="1">Hold LEFT</button>
+        <button role="tab" aria-selected="false" data-l="2">Hold RIGHT</button>
+      </div>
+      <div class="knobs" id="knobs"></div>
+      <div class="btns">
+        <div class="pb"><button class="round" id="left" aria-label="LEFT button: manual trigger">LEFT</button><span class="led" id="ledL"></span><span class="lab"><b>Trigger</b>tap</span></div>
+        <div class="pb"><span class="lab" style="text-align:right"><b>gOut</b>duck</span><span class="led" id="ledD"></span></div>
+        <div class="pb"><span class="lab" style="text-align:right"><b id="drvname">Fold</b>drive type</span><span class="led" id="ledR"></span><button class="round" id="right" aria-label="RIGHT button: drive type fold or clip">RIGHT</button></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card seq">
+    <div class="row">
+      <label class="ctl">Preset
+        <select id="preset">
+          <option value="start">Starting point (manual)</option>
+          <option value="fold">Wavefold</option>
+          <option value="rumble">Long rumble</option>
+          <option value="clean">Clean sine, no drive</option>
+          <option value="boot">Firmware defaults</option>
+        </select>
+      </label>
+      <label class="ctl">Tempo <input type="range" id="bpm" min="90" max="160" step="1" value="130"><span class="num" id="bpmv">130 bpm</span></label>
+      <label class="ctl">Volume <input type="range" id="vol" min="0" max="1" step="0.01" value="0.7"></label>
+    </div>
+    <div class="steps" id="steps" aria-label="Pattern: tap a step to cycle off, on, accent"></div>
+    <div class="row">
+      <label class="ctl"><input type="checkbox" id="bass"> Bassline</label>
+      <label class="ctl">Bass level <input type="range" id="bassl" min="0" max="1" step="0.01" value="0.6"></label>
+      <label class="ctl"><input type="checkbox" id="duck"> Duck the bass from gOut</label>
+    </div>
+    <p class="hint">Tap a step to cycle it off, on, then accent (red). Accent is the gIn2 jack: full velocity plus the ACCENT drive amount.</p>
+  </div>
+
+  <div class="notes">
+    <p id="srnote">Press Play or Hit to start the audio.</p>
+    <p>The engine is a line-for-line JavaScript port of the module's <code>kick_voice.cpp</code> (build of 27 Nov 2026), run with the module's 32-sample control blocks. A test renders the same hits through both and they match to −58 dB or better. The bassline and the duck switch only exist on this page; on the module, gOut is the gate you'd patch to a VCA.</p>
+    <p>Drag a knob up or down, or use the arrow keys. Double-tap a knob to reset it to the firmware default. The o'clock figure is where to set the real pot. On an iPhone, turn off the silent switch or you will hear nothing.</p>
+  </div>
+</div>
+
+<script src="kick_engine.js"></script>
+<script>
+{
+const E = window.KickEngine, C = E.consts;
+const $ = (id) => document.getElementById(id);
+const NAMES = [["DECAY","PITCH","DEPTH","CLICK","DRIVE","LEVEL"],
+  ["PUNCH","FINE","SWEEP CURVE","TRANSIENT","DRIVE BLEND","TONE"],
+  ["GATE MODE","PITCH RANGE","HPF","ACCENT","VEL → DRIVE","OUT TRIM"]];
+const ref = new E.KickVoice(); ref.Init(48000);
+const DEF = [ref.Defaults(0), ref.Defaults(1), ref.Defaults(2)];
+const clone = (L) => L.map((a) => a.slice());
+const PRESETS = {
+  start:  () => { const L = clone(DEF); L[0] = [0.3, 0.3, 0.3, 0.4, 0.3, 0.8]; return L; },
+  fold:   () => { const L = clone(DEF); L[0] = [0.35, 0.3, 0.3, 0.45, 0.75, 0.8]; return L; },
+  rumble: () => { const L = clone(DEF); L[0] = [0.7, 0.3, 0.5, 0.4, 0.6, 0.8]; L[1][4] = 1; L[1][5] = 0.4; L[2][2] = 0.3; return L; },
+  clean:  () => { const L = clone(DEF); L[0] = [0.3, 0.3, 0.3, 0.4, 0, 0.8]; return L; },
+  boot:   () => clone(DEF),
+};
+const S = { L: PRESETS.start(), layer: 0, bpm: 130, vol: 0.7, bass: false, bassL: 0.6, duck: false,
+  steps: [1,0,0,0, 1,0,0,0, 1,0,0,0, 1,0,0,0], playing: false };
+
+// ---- value text ---------------------------------------------------------
+const pct = (v) => Math.round(v * 100) + "%";
+const tms = (s) => s < 1 ? (s < 0.01 ? (s * 1000).toFixed(1) : Math.round(s * 1000)) + " ms" : s.toFixed(2) + " s";
+const hz = (f) => f < 1000 ? Math.round(f) + " Hz" : (f / 1000).toFixed(1) + " kHz";
+const NOTE = ["C","C♯","D","D♯","E","F","F♯","G","G♯","A","A♯","B"];
+function kickNote() {
+  const range = S.L[2][1] >= 0.5 ? C.kRangeLarge : C.kRangeSmall;
+  return 36 + (S.L[0][1] - 0.5) * range + E.MapLin(S.L[1][1], -C.kFineSt, C.kFineSt);
+}
+function valText(l, i) {
+  const v = S.L[l][i];
+  if (l === 0) switch (i) {
+    case 0: return tms(E.MapExp(v, C.kDecayMin, C.kDecayMax));
+    case 1: { const n = kickNote(), r = Math.round(n); return hz(E.mtof(n)) + " · " + NOTE[((r % 12) + 12) % 12] + (Math.floor(r / 12) - 1); }
+    case 2: return tms(E.MapExp(v, C.kDepthMin, C.kDepthMax));
+    case 3: return (v * v * C.kClickOct).toFixed(1) + " oct";
+    case 4: return pct(v) + (S.L[1][4] >= 0.5 ? " clip" : " fold");
+    case 5: return pct(v);
+  }
+  if (l === 1) switch (i) {
+    case 0: return tms(E.MapExp(v, C.kAttackMin, C.kAttackMax));
+    case 1: { const s = E.MapLin(v, -1, 1); return (s >= 0 ? "+" : "−") + Math.abs(s).toFixed(2) + " st"; }
+    case 2: return v < 0.01 ? "exp" : pct(v);
+    case 3: return v < 0.01 ? "off" : pct(v);
+    case 4: return v < 0.01 ? "fold" : v > 0.99 ? "clip" : pct(v) + " clip";
+    case 5: return hz(E.MapExp(v, C.kToneMin, C.kToneMax));
+  }
+  switch (i) {
+    case 0: return v >= 0.5 ? "gate" : "trigger";
+    case 1: return v >= 0.5 ? "5 oct" : "2 oct";
+    case 2: return v <= C.kHpfOff ? "off" : hz(E.MapExp((v - C.kHpfOff) / (1 - C.kHpfOff), C.kHpfMin, C.kHpfMax));
+    case 3: case 4: return pct(v);
+    case 5: return E.MapLin(v, C.kTrimMinDb, 0).toFixed(1) + " dB";
+  }
+}
+function oclock(v) {
+  let h = 7 + v * 10; const half = Math.round(h * 2) / 2;
+  let hr = Math.floor(half); const frac = half - hr ? "½" : "";
+  hr = ((hr - 1) % 12) + 1;
+  return hr + frac + " o'clock";
+}
+
+// ---- knobs --------------------------------------------------------------
+const POS = ["r1", "r2a", "r2b", "", "", ""];
+$("knobs").innerHTML = [0,1,2,3,4,5].map((i) => `
+  <div class="k ${POS[i]}">
+    <div class="knob" tabindex="0" role="slider" aria-valuemin="0" aria-valuemax="100" id="k${i}" data-i="${i}">
+      <svg viewBox="0 0 100 100" aria-hidden="true">
+        <path d="M 22.4 77.6 A 39 39 0 1 1 77.6 77.6" fill="none" stroke="var(--line)" stroke-width="4" stroke-linecap="round"/>
+        <path id="arc${i}" fill="none" stroke="var(--red)" stroke-width="4" stroke-linecap="round"/>
+        <circle cx="50" cy="50" r="30" fill="var(--knob)" stroke="var(--knobhi)" stroke-width="3"/>
+        <line id="ptr${i}" x1="50" y1="50" x2="50" y2="25" stroke="#fff" stroke-width="4" stroke-linecap="round"/>
+      </svg>
+    </div>
+    <div class="kn"><span id="kn${i}"></span></div>
+    <div class="kv" id="kv${i}"></div>
+    <div class="kv" id="ko${i}"></div>
+  </div>`).join("");
+
+function arcPath(v) {
+  const a0 = -225 * Math.PI / 180, a1 = a0 + v * 270 * Math.PI / 180;
+  if (v < 0.004) return "";
+  const p = (a) => [50 + 39 * Math.cos(a), 50 + 39 * Math.sin(a)].map((n) => n.toFixed(2)).join(" ");
+  return `M ${p(a0)} A 39 39 0 ${v * 270 > 180 ? 1 : 0} 1 ${p(a1)}`;
+}
+function drawKnobs() {
+  for (let i = 0; i < 6; i++) {
+    const v = S.L[S.layer][i];
+    $("ptr" + i).setAttribute("transform", `rotate(${-135 + v * 270} 50 50)`);
+    $("arc" + i).setAttribute("d", arcPath(v));
+    $("kn" + i).textContent = (S.layer ? "" : i + 1 + " ") + NAMES[S.layer][i];
+    const t = valText(S.layer, i);
+    $("kv" + i).textContent = t;
+    $("ko" + i).textContent = oclock(v);
+    const k = $("k" + i);
+    k.setAttribute("aria-valuenow", Math.round(v * 100));
+    k.setAttribute("aria-valuetext", t);
+    k.setAttribute("aria-label", NAMES[S.layer][i]);
+  }
+  $("drvname").textContent = S.L[1][4] >= 0.5 ? "Clip" : "Fold";
+  dirty = true;
+}
+function setKnob(i, v) { S.L[S.layer][i] = Math.min(1, Math.max(0, v)); drawKnobs(); }
+for (let i = 0; i < 6; i++) {
+  const k = $("k" + i);
+  let y0 = 0, v0 = 0, lastTap = 0;
+  k.addEventListener("pointerdown", (e) => {
+    const now = performance.now();
+    if (now - lastTap < 300) { setKnob(i, DEF[S.layer][i]); lastTap = 0; return; }
+    lastTap = now; y0 = e.clientY; v0 = S.L[S.layer][i];
+    k.setPointerCapture(e.pointerId); k.focus(); e.preventDefault();
+  });
+  k.addEventListener("pointermove", (e) => {
+    if (!k.hasPointerCapture(e.pointerId)) return;
+    setKnob(i, v0 + (y0 - e.clientY) / (e.shiftKey ? 600 : 180));
+  });
+  k.addEventListener("keydown", (e) => {
+    const step = e.shiftKey ? 0.1 : 0.01, v = S.L[S.layer][i];
+    const m = { ArrowUp: v + step, ArrowRight: v + step, ArrowDown: v - step, ArrowLeft: v - step, Home: 0, End: 1 };
+    if (e.key in m) { setKnob(i, m[e.key]); e.preventDefault(); }
+  });
+  k.addEventListener("wheel", (e) => { setKnob(i, S.L[S.layer][i] - Math.sign(e.deltaY) * 0.01); e.preventDefault(); }, { passive: false });
+}
+$("tabs").addEventListener("click", (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  S.layer = +b.dataset.l;
+  for (const t of $("tabs").children) t.setAttribute("aria-selected", t === b);
+  drawKnobs();
+});
+
+// ---- scope: one hit at the current settings, through the real engine ---
+const cv = $("scope"); let dirty = true;
+/* canvas can't read light-dark(): resolve each colour through a real element */
+const probe = document.createElement("i"); probe.style.display = "none"; document.body.appendChild(probe);
+function col(v) { probe.style.color = `var(${v})`; return getComputedStyle(probe).color; }
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { dirty = true; });
+new MutationObserver(() => { dirty = true; }).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+function ctl(gate, on, acc) { return { p: S.L[0], alt: S.L[1], alt2: S.L[2], note: 36, gate, gate_on: on, gate_off: false, accent: acc }; }
+function renderHit() {
+  const sr = 96000, v = new E.KickVoice(); v.Init(sr);
+  const decay = E.MapExp(S.L[0][0], C.kDecayMin, C.kDecayMax);
+  const win = Math.min(1, Math.max(0.12, decay * 0.5)), n = Math.floor(win * sr), out = new Float32Array(n);
+  const glen = Math.floor(0.15 * sr);
+  for (let s = 0; s < n; s += 32) {
+    v.SetControls(ctl(s < glen, s === 0, false));
+    for (let j = 0; j < 32 && s + j < n; j++) out[s + j] = v.Process();
+  }
+  return { out, win };
+}
+function drawScope() {
+  const W = cv.clientWidth, H = cv.clientHeight, dpr = devicePixelRatio || 1;
+  if (!W || !H) return;
+  cv.width = W * dpr; cv.height = H * dpr;
+  const g = cv.getContext("2d"); g.scale(dpr, dpr);
+  const red = col("--red"), line = col("--line"), mute = col("--mute");
+  const { out, win } = renderHit();
+  const pad = 22, mid = (H - pad) / 2, amp = mid - 6;
+  g.strokeStyle = line; g.lineWidth = 1;
+  g.beginPath(); g.moveTo(0, mid); g.lineTo(W, mid); g.stroke();
+  g.setLineDash([3, 4]);
+  for (const y of [mid - amp, mid + amp]) { g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); }
+  g.setLineDash([]);
+  g.fillStyle = red; g.globalAlpha = 0.9;
+  const per = out.length / W; let peak = 0, se = 0;
+  for (let x = 0; x < W; x++) {
+    let lo = 1, hi = -1;
+    for (let j = Math.floor(x * per), e = Math.floor((x + 1) * per); j < e; j++) { const s = out[j]; if (s < lo) lo = s; if (s > hi) hi = s; }
+    if (hi < lo) continue;
+    g.fillRect(x, mid - hi * amp - 0.75, 1.4, Math.max(1.5, (hi - lo) * amp + 1.5));
+  }
+  g.globalAlpha = 1;
+  for (let j = 0; j < out.length; j++) { const a = Math.abs(out[j]); if (a > peak) peak = a; se += out[j] * out[j]; }
+  g.fillStyle = mute; g.font = "500 13px Barlow, sans-serif"; g.textBaseline = "bottom";
+  g.fillText("0", 2, H - 2);
+  const lab = Math.round(win * 1000) + " ms"; g.fillText(lab, W - g.measureText(lab).width - 2, H - 2);
+  g.fillText("full scale", 4, mid - amp + 16);
+  const db = (x) => (20 * Math.log10(Math.max(x, 1e-6))).toFixed(1) + " dB";
+  $("readout").innerHTML = `<span>Pitch <b>${hz(E.mtof(kickNote()))}</b></span><span>Peak <b>${db(peak)}</b></span><span>RMS, first ${Math.round(win * 1000)} ms <b>${db(Math.sqrt(se / out.length))}</b></span>`;
+}
+const ro = new ResizeObserver(() => { dirty = true; }); ro.observe($("fig"));
+
+// ---- audio --------------------------------------------------------------
+let ac = null, node = null, voice = null, sr = 48000;
+let t = 0, manualTill = 0, seqTill = 0, seqAcc = false, prevGate = false, seqPos = 0, stepIdx = -1;
+let lastTrig = -1e9, duckOn = false;
+let bph = 0, benv = 0, blp1 = 0, blp2 = 0, bgain = 1;
+const BASS = [0,1,1,1, 0,1,1,1, 0,1,1,1, 0,1,1,1];
+function ensureAudio() {
+  if (ac) { if (ac.state !== "running") ac.resume(); return; }
+  const AC = window.AudioContext || window.webkitAudioContext;
+  try { ac = new AC({ sampleRate: 96000 }); } catch (e) { ac = new AC(); }
+  sr = ac.sampleRate;
+  voice = new E.KickVoice(); voice.Init(sr);
+  node = ac.createScriptProcessor(1024, 0, 2);
+  node.onaudioprocess = audio;
+  node.connect(ac.destination);
+  ac.resume();
+  $("srnote").textContent = `Audio running at ${sr / 1000} kHz` + (sr === 96000 ? ", the module's rate." : ". The module runs at 96 kHz; your browser chose this rate, so the top octave can differ slightly.");
+}
+function audio(ev) {
+  const L = ev.outputBuffer.getChannelData(0), R = ev.outputBuffer.getChannelData(1);
+  for (let off = 0; off < L.length; off += 32) block(L, R, off, Math.min(32, L.length - off));
+}
+function block(L, R, off, len) {
+  const sps = sr * 60 / S.bpm / 4;
+  let bassHit = false;
+  if (S.playing) {
+    if (stepIdx < 0 || seqPos >= sps) {
+      seqPos = stepIdx < 0 ? 0 : seqPos - sps;
+      stepIdx = (stepIdx + 1) % 16;
+      const st = S.steps[stepIdx];
+      if (st) { seqTill = t + Math.min(0.15 * sr, 0.5 * sps); seqAcc = st === 2; }
+      bassHit = S.bass && BASS[stepIdx];
+    }
+    seqPos += len;
+  }
+  const seqGate = t < seqTill, gate = t < manualTill || seqGate;
+  const on = gate && !prevGate;
+  voice.SetControls({ p: S.L[0], alt: S.L[1], alt2: S.L[2], note: 36, gate, gate_on: on, gate_off: !gate && prevGate, accent: seqGate && seqAcc });
+  prevGate = gate;
+  if (on) lastTrig = ac.currentTime;
+  if (bassHit) benv = 1;
+  const bf = voice.f0_ * 2, bdec = Math.exp(-1 / (0.11 * sr));
+  const duckTarget = S.duck && voice.DuckGate() ? 0.15 : 1;
+  for (let j = 0; j < len; j++) {
+    const k = voice.Process();
+    let b = 0;
+    if (S.bass && benv > 1e-4) {
+      bph += bf / sr; bph -= Math.floor(bph);
+      const fc = 260 + 1400 * benv, a = 1 - Math.exp(-6.2832 * fc / sr);
+      blp1 += a * (2 * bph - 1 - blp1); blp2 += a * (blp1 - blp2);
+      b = blp2 * benv * S.bassL * 0.7; benv *= bdec;
+    }
+    bgain += (duckTarget - bgain) * (duckTarget < bgain ? 0.004 : 0.0004);
+    const y = (k + b * bgain) * S.vol;
+    L[off + j] = y; R[off + j] = y;
+  }
+  duckOn = voice.DuckGate();
+  t += len;
+}
+function hit() { ensureAudio(); manualTill = t + Math.floor(0.15 * sr); }
+$("hit").onclick = hit; $("left").onclick = hit;
+$("right").onclick = () => { S.L[1][4] = S.L[1][4] >= 0.5 ? 0 : 1; drawKnobs(); };
+$("play").onclick = () => {
+  ensureAudio();
+  S.playing = !S.playing; stepIdx = -1; seqPos = 0;
+  $("play").textContent = S.playing ? "Stop" : "Play";
+  $("play").setAttribute("aria-pressed", S.playing);
+};
+document.addEventListener("keydown", (e) => { if (e.key === " " && !/BUTTON|INPUT|SELECT/.test(document.activeElement.tagName)) { hit(); e.preventDefault(); } });
+
+// ---- pattern and transport ----------------------------------------------
+$("steps").innerHTML = S.steps.map((_, i) => `<button class="st" data-i="${i}" aria-label="Step ${i + 1}">${i + 1}</button>`).join("");
+function drawSteps() {
+  [...$("steps").children].forEach((b, i) => {
+    b.classList.toggle("on", S.steps[i] === 1); b.classList.toggle("acc", S.steps[i] === 2);
+    b.setAttribute("aria-pressed", S.steps[i] > 0);
+  });
+}
+$("steps").addEventListener("click", (e) => { const b = e.target.closest(".st"); if (!b) return; S.steps[+b.dataset.i] = (S.steps[+b.dataset.i] + 1) % 3; drawSteps(); });
+$("bpm").oninput = (e) => { S.bpm = +e.target.value; $("bpmv").textContent = S.bpm + " bpm"; };
+$("vol").oninput = (e) => { S.vol = +e.target.value; };
+$("bass").onchange = (e) => { S.bass = e.target.checked; };
+$("bassl").oninput = (e) => { S.bassL = +e.target.value; };
+$("duck").onchange = (e) => { S.duck = e.target.checked; };
+$("preset").onchange = (e) => { S.L = PRESETS[e.target.value](); drawKnobs(); };
+
+// ---- frame loop: LEDs, step marker, scope -------------------------------
+let shownStep = -1;
+function frame() {
+  const now = ac ? ac.currentTime : 0;
+  $("ledL").classList.toggle("on", !!ac && now - lastTrig < 0.06);
+  $("ledR").classList.toggle("on", S.L[1][4] >= 0.5);
+  $("ledD").classList.toggle("on", !!ac && duckOn);
+  const cur = S.playing ? stepIdx : -1;
+  if (cur !== shownStep) {
+    const kids = $("steps").children;
+    if (shownStep >= 0) kids[shownStep].classList.remove("now");
+    if (cur >= 0) kids[cur].classList.add("now");
+    shownStep = cur;
+  }
+  if (dirty) { dirty = false; drawScope(); }
+  requestAnimationFrame(frame);
+}
+drawKnobs(); drawSteps(); requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
