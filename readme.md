@@ -63,3 +63,22 @@ firmware's folder:
 Clone this repo inside DaisyExamples (so `../../libDaisy` and
 `../../DaisySP` resolve), check out a firmware branch, then in its folder run
 `make` and `make program-dfu`.
+
+# Web flasher
+
+Flash any of these firmwares from the browser (Chrome or Edge, over USB):
+**https://basisvectors.github.io/super-simple-daisy/**
+
+The page is `docs/index.html`, served by GitHub Pages from `main`. It lists
+the firmwares named in `docs/firmware/manifest.json` and downloads their
+`.bin` files from the same folder. To update it after changing a firmware
+branch:
+
+```
+python3 tools/publish_builds.py     # builds every firmware/* branch
+git add docs && git commit -m "Update flasher builds" && git push
+```
+
+The script picks up any new `firmware/*` branch automatically. Give the
+firmware folder a `firmware.json` with `{"name": ..., "summary": ...}` to
+set what the flasher shows.

@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Super Simple Daisy Flasher</title>
+<meta name="description" content="Flash firmware onto the Tarab Instruments super simple daisy module from your browser, over USB.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* One column, three numbered steps: pick a firmware, put the module in
+   DFU mode, flash. Panel colours: black face, white print, red buttons. */
+:root {
+  --bg: #f4f3f0;
+  --card: #ffffff;
+  --ink: #17171a;
+  --muted: #5d5f66;
+  --line: #d9d7d1;
+  --accent: #d1301a;
+  --accent-ink: #ffffff;
+  --ok: #1f7a43;
+  --warn-bg: #fff3df;
+  --warn-ink: #7a4a00;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+  --sans: "IBM Plex Sans", "Helvetica Neue", Arial, sans-serif;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #111113; --card: #1b1b1f; --ink: #ececec; --muted: #9a9ca3;
+    --line: #2f2f35; --accent: #ef4a2f; --ok: #4cc07a;
+    --warn-bg: #2d2412; --warn-ink: #f2c46b; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #111113; --card: #1b1b1f; --ink: #ececec; --muted: #9a9ca3;
+  --line: #2f2f35; --accent: #ef4a2f; --ok: #4cc07a;
+  --warn-bg: #2d2412; --warn-ink: #f2c46b; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--ink); font: 16px/1.55 var(--sans); }
+main { max-width: 760px; margin: 0 auto; padding: 40px 16px 64px; display: grid; gap: 28px; }
+h1, h2 { font-family: var(--mono); font-weight: 600; margin: 0; text-wrap: balance; }
+h1 { font-size: 1.9rem; line-height: 1.15; }
+h2 { font-size: 1.1rem; display: flex; gap: 10px; align-items: baseline; }
+h2 .n { color: var(--accent); }
+p { margin: 0 0 10px; max-width: 65ch; }
+.sub { color: var(--muted); }
+code, .mono { font-family: var(--mono); font-size: .9em; }
+a { color: inherit; }
+.k { font: 600 .82rem var(--mono); border: 1px solid var(--ink); border-radius: 4px; padding: 0 6px; white-space: nowrap; }
+section.step { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 20px; display: grid; gap: 14px; }
+.notice { background: var(--warn-bg); color: var(--warn-ink); border-radius: 8px; padding: 12px 14px; }
+.notice p:last-child { margin: 0; }
+[hidden] { display: none !important; }
+
+/* firmware list */
+.fw-list { display: grid; gap: 10px; }
+.fw { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; align-items: start;
+      border: 1px solid var(--line); border-radius: 6px; padding: 12px 14px; cursor: pointer; }
+.fw:hover { border-color: var(--muted); }
+.fw:has(input:checked) { border-color: var(--accent); box-shadow: inset 3px 0 0 var(--accent); }
+.fw input { margin-top: 5px; accent-color: var(--accent); }
+.fw .name { font: 600 1rem var(--mono); display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.fw .summary { grid-column: 2; color: var(--muted); font-size: .95rem; }
+.fw .meta { grid-column: 2; font: .78rem var(--mono); color: var(--muted); display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.tag { font: 600 .7rem var(--mono); text-transform: uppercase; letter-spacing: .04em; border: 1px solid var(--accent); color: var(--accent); border-radius: 999px; padding: 0 8px; }
+.custom { display: grid; gap: 8px; grid-column: 2; }
+.custom label { font-size: .9rem; display: grid; gap: 4px; }
+select, input[type="file"] { font: inherit; font-size: .9rem; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 4px; padding: 6px 8px; max-width: 100%; }
+
+ol.howto { margin: 0; padding-left: 22px; display: grid; gap: 6px; max-width: 65ch; }
+
+/* actions */
+.actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+button { font: 600 .95rem var(--mono); border-radius: 6px; padding: 10px 18px; cursor: pointer; border: 1px solid var(--accent); }
+button.primary { background: var(--accent); color: var(--accent-ink); }
+button.secondary { background: transparent; color: var(--accent); }
+button:disabled { opacity: .45; cursor: not-allowed; }
+button:focus-visible, input:focus-visible, select:focus-visible, .fw:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+.progress { height: 10px; background: var(--bg); border: 1px solid var(--line); border-radius: 999px; overflow: hidden; }
+.progress div { height: 100%; width: 0; background: var(--accent); transition: width .15s linear; }
+.status { font: 600 .95rem var(--mono); }
+.status.ok { color: var(--ok); }
+.status.err { color: var(--accent); }
+.log { font: .78rem/1.5 var(--mono); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px; max-height: 220px; overflow: auto; white-space: pre-wrap; margin: 0; color: var(--muted); }
+footer { font-size: .85rem; color: var(--muted); display: grid; gap: 6px; }
+@media (prefers-reduced-motion: reduce) { .progress div { transition: none; } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Super Simple Daisy Flasher</h1>
+    <p class="sub" style="margin-top:8px">Put new firmware on the Tarab Instruments super simple daisy module straight from your browser, over USB. The firmware files come from the <a href="https://github.com/basisvectors/super-simple-daisy">super-simple-daisy repo</a>.</p>
+  </header>
+
+  <div class="notice" id="no-webusb" hidden>
+    <p><strong>This browser can't talk to USB devices.</strong> Use Chrome, Edge or another Chromium browser on a desktop computer. Firefox and Safari don't support WebUSB.</p>
+  </div>
+
+  <section class="step" aria-labelledby="s1">
+    <h2 id="s1"><span class="n">1</span> Choose a firmware</h2>
+    <div class="fw-list" id="fw-list" role="radiogroup" aria-labelledby="s1">
+      <p class="sub" id="fw-loading">Loading the firmware list…</p>
+    </div>
+  </section>
+
+  <section class="step" aria-labelledby="s2">
+    <h2 id="s2"><span class="n">2</span> Put the module in update mode</h2>
+    <div id="howto-internal">
+      <ol class="howto">
+        <li>Connect the Daisy Patch SM on the back of the module to this computer with a USB cable. Keep the module powered.</li>
+        <li>Hold <span class="k">BOOT</span>, tap <span class="k">RESET</span>, then let go of BOOT. The panel goes dark: it's waiting for new firmware.</li>
+      </ol>
+    </div>
+    <div id="howto-boot" hidden>
+      <p><strong>This firmware runs from the Daisy bootloader.</strong> Install the bootloader once per module, then flash the firmware.</p>
+      <ol class="howto">
+        <li>Connect the Daisy Patch SM to this computer over USB.</li>
+        <li><strong>First time only:</strong> hold <span class="k">BOOT</span>, tap <span class="k">RESET</span>, let go of BOOT, then press <em>Install bootloader</em> below. When it finishes the module restarts into the bootloader and waits for the firmware.</li>
+        <li>Press <em>Connect and flash</em> and pick the device again: the bootloader shows up as a new USB device.</li>
+        <li><strong>Updating later:</strong> power the module up with <strong>both panel buttons held</strong> so it waits in the bootloader, then press <em>Connect and flash</em>.</li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="step" aria-labelledby="s3">
+    <h2 id="s3"><span class="n">3</span> Flash</h2>
+    <div class="actions">
+      <button class="primary" id="btn-flash" type="button" disabled>Connect and flash</button>
+      <button class="secondary" id="btn-boot" type="button" hidden>Install bootloader</button>
+    </div>
+    <div class="progress" aria-hidden="true"><div id="bar"></div></div>
+    <div class="status" id="status" role="status" aria-live="polite">Choose a firmware to start.</div>
+    <pre class="log" id="log" aria-label="Flash log"></pre>
+  </section>
+
+  <footer>
+    <p id="built"></p>
+    <p>Each firmware links to its source branch. Rebuild these files with <code>python3 tools/publish_builds.py</code> on <code>main</code>.</p>
+    <p>USB flashing uses <a href="https://github.com/devanlai/webdfu">webdfu</a> by Devan Lai (<a href="js/LICENSE-webdfu.txt">licence</a>). Tarab Tape Delay is a port of Magnetic (MIT, <a href="https://github.com/basisvectors/super-simple-daisy/blob/firmware/tarab-tape-delay/TarabTapeDelay/THIRD_PARTY_NOTICES.md">notice</a>). Super Simple Texture contains Mutable Instruments Beads by Emilie Gillet (MIT). Super Simple Osc contains Open303 by Robin Schmidt (MIT).</p>
+  </footer>
+</main>
+
+<script src="js/dfu.js"></script>
+<script src="js/dfuse.js"></script>
+<script>
+(function () {
+  "use strict";
+  const REPO = "https://github.com/basisvectors/super-simple-daisy";
+  const ST_VID = 0x0483, DFU_PID = 0xdf11;
+  const INTERNAL = 0x08000000, QSPI = 0x90040000;
+
+  const $ = (id) => document.getElementById(id);
+  const list = $("fw-list"), logEl = $("log"), statusEl = $("status"), bar = $("bar");
+  const btnFlash = $("btn-flash"), btnBoot = $("btn-boot");
+  let manifest = null, busy = false;
+
+  function log(msg) { logEl.textContent += msg + "\n"; logEl.scrollTop = logEl.scrollHeight; }
+  function setStatus(msg, kind) { statusEl.textContent = msg; statusEl.className = "status" + (kind ? " " + kind : ""); }
+  function setProgress(done, total) { bar.style.width = total ? (100 * done / total).toFixed(1) + "%" : "0"; }
+  function hex(n) { return "0x" + n.toString(16).toUpperCase().padStart(8, "0"); }
+  function kb(n) { return (n / 1024).toFixed(1) + " kB"; }
+
+  const webusb = "usb" in navigator;
+  if (!webusb) $("no-webusb").hidden = false;
+
+  // ---- firmware list -------------------------------------------------------
+  function selected() {
+    const r = list.querySelector("input[name=fw]:checked");
+    if (!r) return null;
+    if (r.value === "__custom") {
+      const f = $("custom-file").files[0];
+      const addr = parseInt($("custom-addr").value, 16);
+      return f ? { custom: true, fileObj: f, name: f.name, address: addr, needs_bootloader: addr === QSPI } : { custom: true, missing: true };
+    }
+    return manifest.firmwares.find((x) => x.id === r.value);
+  }
+
+  function refresh() {
+    const fw = selected();
+    const needsBoot = !!(fw && fw.needs_bootloader);
+    $("howto-internal").hidden = needsBoot;
+    $("howto-boot").hidden = !needsBoot;
+    btnBoot.hidden = !needsBoot;
+    btnFlash.disabled = busy || !webusb || !fw || fw.missing;
+    btnBoot.disabled = busy || !webusb;
+    if (!busy) {
+      if (!fw) setStatus("Choose a firmware to start.");
+      else if (fw.missing) setStatus("Choose a .bin file from your computer.");
+      else setStatus("Ready to flash " + fw.name + ".");
+    }
+  }
+
+  function card(fw) {
+    const label = document.createElement("label");
+    label.className = "fw";
+    const input = document.createElement("input");
+    input.type = "radio"; input.name = "fw"; input.value = fw.id; input.id = "fw-" + fw.id;
+    const name = document.createElement("span");
+    name.className = "name"; name.textContent = fw.name;
+    if (fw.needs_bootloader) {
+      const t = document.createElement("span"); t.className = "tag"; t.textContent = "needs bootloader"; name.appendChild(t);
+    }
+    const summary = document.createElement("span");
+    summary.className = "summary"; summary.textContent = fw.summary;
+    const meta = document.createElement("span");
+    meta.className = "meta";
+    const src = document.createElement("a");
+    src.href = REPO + "/tree/" + fw.branch + "/" + fw.folder;
+    src.textContent = fw.branch + " @ " + fw.commit;
+    src.addEventListener("click", (e) => e.stopPropagation());
+    const size = document.createElement("span"); size.textContent = kb(fw.size);
+    const addr = document.createElement("span"); addr.textContent = fw.needs_bootloader ? "QSPI " + fw.address : "internal flash";
+    meta.append(src, size, addr);
+    label.append(input, name, summary, meta);
+    input.addEventListener("change", refresh);
+    return label;
+  }
+
+  function customCard() {
+    const label = document.createElement("label");
+    label.className = "fw";
+    label.innerHTML =
+      '<input type="radio" name="fw" value="__custom" id="fw-custom">' +
+      '<span class="name">A .bin file from your computer</span>' +
+      '<span class="custom">' +
+      '<label for="custom-file">Firmware file<input type="file" id="custom-file" accept=".bin"></label>' +
+      '<label for="custom-addr">Built for<select id="custom-addr">' +
+      '<option value="08000000">Internal flash (APP_TYPE BOOT_NONE, the default)</option>' +
+      '<option value="90040000">Daisy bootloader (APP_TYPE BOOT_SRAM or BOOT_QSPI)</option>' +
+      "</select></label></span>";
+    label.querySelector("input[type=radio]").addEventListener("change", refresh);
+    label.querySelector("#custom-file").addEventListener("change", () => { $("fw-custom").checked = true; refresh(); });
+    label.querySelector("#custom-addr").addEventListener("change", refresh);
+    return label;
+  }
+
+  fetch("firmware/manifest.json", { cache: "no-cache" })
+    .then((r) => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+    .then((m) => {
+      manifest = m;
+      list.textContent = "";
+      m.firmwares.forEach((fw) => list.appendChild(card(fw)));
+      list.appendChild(customCard());
+      const when = new Date(m.generated);
+      $("built").textContent = "Firmware files built " + when.toLocaleString() + ".";
+      refresh();
+    })
+    .catch((e) => { list.textContent = "Couldn't load the firmware list (" + e.message + "). Reload the page to try again."; });
+
+  // ---- USB -------------------------------------------------------------------
+  async function sha256hex(buf) {
+    const h = await crypto.subtle.digest("SHA-256", buf);
+    return Array.from(new Uint8Array(h)).map((b) => b.toString(16).padStart(2, "0")).join("");
+  }
+
+  async function loadImage(item) {
+    if (item.fileObj) return await item.fileObj.arrayBuffer();
+    log("Downloading " + item.file + " (" + kb(item.size) + ")");
+    const r = await fetch("firmware/" + item.file, { cache: "no-cache" });
+    if (!r.ok) throw new Error("Couldn't download " + item.file + " (HTTP " + r.status + ")");
+    const buf = await r.arrayBuffer();
+    if (item.sha256 && (await sha256hex(buf)) !== item.sha256)
+      throw new Error(item.file + " didn't match its checksum. Reload the page and try again.");
+    return buf;
+  }
+
+  async function transferSize(dev) {
+    try {
+      const data = await dev.readConfigurationDescriptor(0);
+      const cfg = dfu.parseConfigurationDescriptor(data);
+      for (const d of cfg.descriptors) {
+        if (d.bDescriptorType === 0x21 && d.hasOwnProperty("bcdDFUVersion")) return d.wTransferSize;
+      }
+    } catch (e) { log("Couldn't read the transfer size, using 1024 bytes"); }
+    return 1024;
+  }
+
+  async function openDfu(address) {
+    const usb = await navigator.usb.requestDevice({ filters: [{ vendorId: ST_VID, productId: DFU_PID }] });
+    let ifaces = dfu.findDeviceDfuInterfaces(usb);
+    if (ifaces.length === 0) throw new Error("That device has no DFU interface.");
+    if (ifaces.some((i) => !i.name)) {
+      const tmp = new dfu.Device(usb, ifaces[0]);
+      await tmp.device_.open();
+      const names = await tmp.readInterfaceNames();
+      for (const i of ifaces) {
+        const n = names[i.configuration.configurationValue];
+        if (n && n[i.interface.interfaceNumber]) i.name = n[i.interface.interfaceNumber][i.alternate.alternateSetting];
+      }
+    }
+    for (const i of ifaces) {
+      let mem;
+      try { mem = dfuse.parseMemoryDescriptor(i.name || ""); } catch (e) { continue; }
+      if (mem.segments.some((s) => s.start <= address && address < s.end && s.writable)) {
+        log("Using interface " + i.name.trim());
+        return new dfuse.Device(usb, i);
+      }
+    }
+    const names = ifaces.map((i) => i.name || "(unnamed)").join(", ");
+    if (address === QSPI)
+      throw new Error("This device can't write the bootloader area. It's in the chip's own update mode (" + names + "). Install the bootloader first, or power up with both panel buttons held to reach the bootloader.");
+    throw new Error("This device can't write internal flash (" + names + "). It is probably in the Daisy bootloader: hold BOOT, tap RESET, release BOOT and try again.");
+  }
+
+  async function flash(item, label) {
+    busy = true; refresh();
+    setProgress(0, 0); logEl.textContent = "";
+    let dev = null;
+    try {
+      const data = await loadImage(item);
+      setStatus("Pick the DFU device in the browser's list…");
+      dev = await openDfu(item.address);
+      dev.logInfo = (m) => log(m);
+      dev.logWarning = (m) => log("warning: " + m);
+      dev.logError = (m) => log("error: " + m);
+      dev.logDebug = () => {};
+      dev.logProgress = (done, total) => { setProgress(done, total); };
+      const origInfo = dev.logInfo;
+      dev.logInfo = (m) => {
+        origInfo(m);
+        if (/Erasing/.test(m)) setStatus("Erasing…");
+        else if (/Copying/.test(m)) setStatus("Writing " + label + "…");
+        else if (/Manifesting/.test(m)) setStatus("Finishing…");
+      };
+      await dev.open();
+      const xfer = await transferSize(dev);
+      log("Transfer size " + xfer + " bytes, writing " + data.byteLength + " bytes at " + hex(item.address));
+      try {
+        const st = await dev.getStatus();
+        if (st.state === dfu.dfuERROR) await dev.clearStatus();
+      } catch (e) { log("Couldn't read the device state: " + e); }
+      dev.startAddress = item.address;
+      await dev.do_download(xfer, data, true);
+      setProgress(1, 1);
+      setStatus("Done. " + label + " is on the module and it has restarted.", "ok");
+      log("Done.");
+      return true;
+    } catch (e) {
+      const msg = (e && e.message) || String(e);
+      if (/No device selected/.test(msg)) setStatus("No device chosen. Put the module in update mode and press the button again.", "err");
+      else setStatus(msg, "err");
+      log("error: " + msg);
+      return false;
+    } finally {
+      if (dev) { try { await dev.close(); } catch (e) {} }
+      busy = false; refresh();
+    }
+  }
+
+  btnFlash.addEventListener("click", () => {
+    const fw = selected();
+    if (!fw || fw.missing) return;
+    flash(fw, fw.name);
+  });
+
+  btnBoot.addEventListener("click", () => {
+    if (!manifest) return;
+    const b = manifest.bootloader;
+    flash({ file: b.file, size: b.size, sha256: b.sha256, address: INTERNAL }, b.name).then((ok) => {
+      if (ok) setStatus("Bootloader installed. Now press Connect and flash and pick the device again.", "ok");
+    });
+  });
+})();
+</script>
+</body>
+</html>

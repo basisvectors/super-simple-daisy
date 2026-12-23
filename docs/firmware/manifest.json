@@ -1,0 +1,83 @@
+{
+  "generated": "2026-12-23T08:47:51Z",
+  "firmwares": [
+    {
+      "id": "super-simple-delay",
+      "name": "Super Simple Delay",
+      "summary": "Tape delay with wow, flutter and saturation, into a stereo plate/shimmer reverb. Swell, stutter and reverse gestures.",
+      "branch": "firmware/super-simple-delay",
+      "folder": "TissdDelay",
+      "commit": "2c3bc5d",
+      "file": "super-simple-delay.bin",
+      "size": 89944,
+      "sha256": "bdb4004a547a9aa13c468a1b82bf73c0432fca1d17c33332fd3247ab9257cb5b",
+      "app_type": "BOOT_NONE",
+      "needs_bootloader": false,
+      "address": "0x08000000"
+    },
+    {
+      "id": "super-simple-kick",
+      "name": "Super Simple Kick",
+      "summary": "Battering Ram style kick: one sine, a two-knob pitch envelope and a fold/clip drive stage.",
+      "branch": "firmware/super-simple-kick",
+      "folder": "tiSuperSimpleKick",
+      "commit": "5a9ce0e",
+      "file": "super-simple-kick.bin",
+      "size": 89696,
+      "sha256": "e4deb19a25fe870e6b26c8b3e6ac1d8cacf5bf7ff33ab8af0e307376ad7b913a",
+      "app_type": "BOOT_NONE",
+      "needs_bootloader": false,
+      "address": "0x08000000"
+    },
+    {
+      "id": "super-simple-osc",
+      "name": "Super Simple Osc",
+      "summary": "Three voices in one module: additive drone, Open303 acid bassline, and FM percussion.",
+      "branch": "firmware/super-simple-osc",
+      "folder": "ticomplexosc",
+      "commit": "769f558",
+      "file": "super-simple-osc.bin",
+      "size": 128932,
+      "sha256": "1c7c21048198490c6c6de70465b77f7d42b7728c604597039e153edc08685b16",
+      "app_type": "BOOT_NONE",
+      "needs_bootloader": false,
+      "address": "0x08000000"
+    },
+    {
+      "id": "super-simple-texture",
+      "name": "Super Simple Texture",
+      "summary": "Mutable Instruments Beads granular texture processor. Runs from the Daisy bootloader. Not yet tested on hardware.",
+      "branch": "firmware/super-simple-texture",
+      "folder": "tiSuperSimpleTexture",
+      "commit": "196d35d",
+      "file": "super-simple-texture.bin",
+      "size": 147892,
+      "sha256": "b6bd3ff99d086b5bbfeb81dedebde49b63509b39f5d5468eb913053500a66a5e",
+      "app_type": "BOOT_SRAM",
+      "needs_bootloader": true,
+      "address": "0x90040000"
+    },
+    {
+      "id": "tarab-tape-delay",
+      "name": "Tarab Tape Delay",
+      "summary": "Three-head Space Echo model (a port of Magnetic): 12-position mode selector, four tape styles, spring reverb and real flutter recordings.",
+      "branch": "firmware/tarab-tape-delay",
+      "folder": "TarabTapeDelay",
+      "commit": "2c952e7",
+      "file": "tarab-tape-delay.bin",
+      "size": 117372,
+      "sha256": "8e6a8fdd9cc648768e4c61d956c8bb9875bc16e41b06a5dc8bd4ad5e8c44273c",
+      "app_type": "BOOT_NONE",
+      "needs_bootloader": false,
+      "address": "0x08000000"
+    }
+  ],
+  "bootloader": {
+    "name": "Daisy bootloader v6.2",
+    "file": "daisy-bootloader.bin",
+    "source": "libDaisy/core/dsy_bootloader_v6_2-intdfu-10ms.bin",
+    "size": 126548,
+    "sha256": "3d768e5feeb1d8232acfb29b9eb6efc82163bd88ed9c8c4aebc2c982a92199d2",
+    "address": "0x08000000"
+  }
+}
