@@ -32,7 +32,7 @@ The knob names below are the ones printed on the delay panel.
 | FBK  | Intensity 0–130 % (100 % at about ¾ travel) | Character (25 %) |
 | VERB | Spring level, off → +15 dB (0 dB at ⅔) | Tape hiss (50 %) |
 | SIZE | **Mode selector 1–12** (12 detents) | Style: Lo-Fi · 201 · Old · Dark (201) |
-| LPF  | Treble −15…+15 dB (noon = flat) | Bass −15…+15 dB |
+| LPF  | DJ filter on the echoes and spring: left = low-pass (20 kHz → 80 Hz), right = high-pass (20 Hz → 7 kHz), noon = off | Bass −15…+15 dB |
 
 The values in brackets are the defaults. They are also Magnetic's own defaults.
 
@@ -65,6 +65,7 @@ between modes in about 15 ms, with no clicks.
 | **A** tap | **Hold** on/off: the infinite tape loop. Input mutes, the loop runs at unity, and saturation, filters and wow fade out |
 | **A** press-and-hold (>0.4 s) | Hold only while the button is held |
 | **B** tap | Reverse on/off (Magnetic's 'Loop' reverse) |
+| **B** double-tap | **Clear**: empties the tape loop and the springs, a reset for built-up feedback. Takes about 0.35 s; the state LED stays on while it clears |
 | **B** hold 0.8 s, no knob turned, then release | next spring: Dub → Dark → Metal → Shiny. The state LED goes solid when this is armed |
 | clk_in | 4 PPQN clock. TIME snaps to divisions from 1/32 to 2 bars. When the clock stops, the time stays put until TIME is moved |
 | freeze_gate | Hold while high. It only works once the jack has read low after boot, so a stuck jack can't mute the module |
