@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-26T08:26:54Z",
+  "generated": "2026-12-26T09:14:58Z",
   "firmwares": [
     {
       "id": "super-simple-delay",
@@ -63,10 +63,10 @@
       "summary": "Three-head Space Echo model (a port of Magnetic): 12-position mode selector, four tape styles, spring reverb and real flutter recordings.",
       "branch": "firmware/tarab-tape-delay",
       "folder": "TarabTapeDelay",
-      "commit": "9c96519",
+      "commit": "f998950",
       "file": "tarab-tape-delay.bin",
-      "size": 123452,
-      "sha256": "61ac13b781d227932b158d7d6b9f2b9550455340427fb5aa32b6afa871f70198",
+      "size": 123932,
+      "sha256": "09cca0dbe7c3b3f76d02f5be78ea6a5e1c0e6c6fc89bd28d1a36fd94ed54496e",
       "app_type": "BOOT_NONE",
       "needs_bootloader": false,
       "address": "0x08000000"
