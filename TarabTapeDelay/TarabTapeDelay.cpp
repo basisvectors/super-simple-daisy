@@ -9,11 +9,12 @@
  *  MIX   Mix (dry/wet)                 Input drive 0..200 %   (noon 100 %)
  *  TIME  Repeat Rate 10 ms..2.5 s      Wow & Flutter          (25 %)
  *        or clock division
- *  FBK   Intensity 0..130 %            Character              (25 %)
- *        (100 % at ~3/4 travel)
+ *  FBK   Feedback: decays up to 85 %,  Character              (25 %)
+ *        runs away above (any Style/Mode)
  *  VERB  Reverb level (off..+15 dB)    Tape noise / hiss      (50 %)
- *  SIZE  MODE SELECTOR 1..12           Style: Lo-Fi/201/Old/Dark (201)
- *        1-4 heads only, 5-11 heads + spring, 12 spring only
+ *  SIZE  MODE SELECTOR 5..12           Style: Lo-Fi/201/Old/Dark (201)
+ *        8 detents: 5-11 heads + spring, 12 spring only
+ *        (Magnetic's 1-4 = 5,6,7,9 without spring: use VERB at 0)
  *  LPF   DJ filter: left = low-pass,   Bass -15..+15 dB       (noon 0)
  *        right = high-pass, noon off
  *
@@ -144,6 +145,38 @@ const float kShiftDefaults[NUM_PARAMS] = {
 };
 
 KnobBank bank;
+
+/* FEEDBACK KNOB SCALING (panel addition). Magnetic's Intensity runs to
+ * 130 %, and where the loop tips into endless, growing repeats depends on
+ * Style, Mode and Character: anywhere from 51 % to 96 % of the knob. Here
+ * the knob is rescaled so 0..85 % always decays (tails get longer and
+ * longer towards 85 %) and only the last 15 % runs away, the same on every
+ * setting. kTip = intensity where a quiet tail neither grows nor decays,
+ * measured on the host (tools/: 300 ms, Character 25 %, loop thinning on),
+ * per Style (Lo-Fi, 201, Old, Dark: the STYLE_ order) and Mode 5..12. Character moves every
+ * entry by the same factor (~1.06 at 0 %, 0.83 at 100 %). */
+constexpr float kTip[4][8] = {
+    /*  5      6      7      8      9      10     11     12 */
+    {0.693f, 0.714f, 0.711f, 0.608f, 0.625f, 0.599f, 0.678f, 0.77f},
+    {0.803f, 0.828f, 0.823f, 0.747f, 0.875f, 0.696f, 0.963f, 0.77f},
+    {0.823f, 0.846f, 0.835f, 0.779f, 0.867f, 0.713f, 1.050f, 0.77f},
+    {0.877f, 0.898f, 0.884f, 0.765f, 0.782f, 0.767f, 0.859f, 0.77f},
+};
+constexpr float kFbTipKnob = 0.85f;  /* knob position of the tipping point */
+constexpr float kFbBelow   = 0.975f; /* loop gain reached just below it */
+constexpr float kFbOver    = 1.25f;  /* top of the knob = 125 % of the tip */
+
+float FeedbackIntensity(float knob, int style, int mode, float character)
+{
+    float tip = kTip[style][mode - 5] * (1.0625f - 0.2325f * character);
+    if(knob <= kFbTipKnob)
+    {
+        float x = 1.f - knob / kFbTipKnob;
+        return tip * kFbBelow * (1.f - powf(x, 1.6f));
+    }
+    float y = (knob - kFbTipKnob) / (1.f - kFbTipKnob);
+    return fminf(tip * (kFbBelow + y * (kFbOver - kFbBelow)), 1.f);
+}
 
 // ---------------------------------------------------------------------------
 // state
@@ -342,14 +375,18 @@ void AudioCallback(AudioHandle::InputBuffer in, AudioHandle::OutputBuffer out, s
         delay_ms = 10.f + powf(time_v, 2.5f) * (kMaxDelayMs - 10.f);
     delay_ms = fclamp(delay_ms, 10.f, kMaxDelayMs);
 
-    /* MODE SELECTOR: 12 detents with hysteresis */
+    /* MODE SELECTOR: Magnetic's modes 5..12 over the whole knob, 8
+     * detents with hysteresis. Modes 1..4 are 5, 6, 7 and 9 without the
+     * spring, which VERB at zero already gives, so they're left out and
+     * each mode gets twice the travel. The top detent starts a little
+     * early so a pot that doesn't quite reach 1.0 still gets there. */
     {
-        float z  = base(SIZE) * 12.f;
-        float lo = (float)(mode - 1) - 0.2f, hi = (float)mode + 0.2f;
+        float z  = fclamp(base(SIZE) * 1.04f, 0.f, 1.f) * 8.f;
+        float lo = (float)(mode - 5) - 0.2f, hi = (float)(mode - 4) + 0.2f;
         if(z < lo || z > hi)
         {
-            int m = (int)z + 1;
-            m     = m < 1 ? 1 : (m > 12 ? 12 : m);
+            int m = (int)z + 5;
+            m     = m < 5 ? 5 : (m > 12 ? 12 : m);
             if(m != mode)
             {
                 mode       = m;
@@ -377,7 +414,7 @@ void AudioCallback(AudioHandle::InputBuffer in, AudioHandle::OutputBuffer out, s
     MachineParams mp;
     mp.mix       = base(MIX);
     mp.delay_ms  = delay_ms;
-    mp.intensity = base(FBK);
+    mp.intensity = FeedbackIntensity(base(FBK), style, mode, sh[FBK]);
     {
         float v   = base(VERB);
         mp.reverb = v < 0.005f ? 0.f

@@ -93,6 +93,13 @@ class MagneticTape
         topo_ = prev_topo_ = 0;
         nl_ = prev_nl_ = 0;
         style_xf_      = 1.f;
+        for(int c = 0; c < 2; c++)
+        {
+            thin_hp_[c] = AllPole6{};
+            thin_lp_[c] = AllPole6{};
+            thin_hp_[c].SetFreq(kThinHpHz, sr);
+            thin_lp_[c].SetFreq(kThinLpHz, sr);
+        }
         rmul_ = rm0_ = 0.5f;
         freqmult_[0] = 1.f;
         freqmult_[1] = 0.72f;
@@ -394,6 +401,14 @@ class MagneticTape
         rfR       = rfR + (allR - rfR) * hs_;
         float fsL = oL + (rfL - oL) * revx_;
         float fsR = oR + (rfR - oR) * revx_;
+        /* THINNING (panel addition, not in Magnetic): every pass loses a
+         * little low end and top, so repeats fade into a thinner tape
+         * sound instead of piling up mud. Off in Hold (a loop must not
+         * degrade). */
+        float tL = thin_lp_[0].Lp(thin_hp_[0].Hp(fsL));
+        float tR = thin_lp_[1].Lp(thin_hp_[1].Hp(fsR));
+        fsL      = tL + (fsL - tL) * hs_;
+        fsR      = tR + (fsR - tR) * hs_;
         fbL_      = Denorm(fsL * fbamp_ * clr_gain_);
         fbR_      = Denorm(fsR * fbamp_ * clr_gain_);
 
@@ -617,6 +632,9 @@ class MagneticTape
     float freqmult_[4] = {1.f, 0.72f, 1.f, 1.5f};
     Topo  topo_st_[2];
     AllPole6   rev_lp_[2], rev_hp_[2];
+    AllPole6   thin_hp_[2], thin_lp_[2];
+    static constexpr float kThinHpHz = 120.f;  /* loop low cut, per pass */
+    static constexpr float kThinLpHz = 7000.f; /* loop high cut, per pass */
     FeederComp fc_[2];
     DcBlock    dc_[2];
 

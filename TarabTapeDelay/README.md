@@ -29,23 +29,38 @@ The knob names below are the ones printed on the delay panel.
 |---|---|---|
 | MIX  | Mix, dry/wet | Input drive 0–200 % (noon = 100 %) |
 | TIME | Repeat rate 10 ms–2.5 s (head 1), or a clock division | Wow & flutter (25 %) |
-| FBK  | Intensity 0–130 % (100 % at about ¾ travel) | Character (25 %) |
+| FBK  | Feedback: repeats always die away up to 85 % of the knob (longer and longer tails), and only the last 15 % runs away, on every Style, Mode and Character | Character (25 %) |
 | VERB | Spring level, off → +15 dB (0 dB at ⅔) | Tape hiss (50 %) |
-| SIZE | **Mode selector 1–12** (12 detents) | Style: Lo-Fi · 201 · Old · Dark (201) |
+| SIZE | **Mode selector 5–12** (8 detents) | Style: Lo-Fi · 201 · Old · Dark (201) |
 | LPF  | DJ filter on the echoes and spring: left = low-pass (20 kHz → 80 Hz), right = high-pass (20 Hz → 7 kHz), noon = off | Bass −15…+15 dB |
 
 The values in brackets are the defaults. They are also Magnetic's own defaults.
 
-**Mode selector**, as on the RE-201: heads sit at D, 2D and 3D.
+**Mode selector**, as on the RE-201: heads sit at D, 2D and 3D. The knob
+covers modes 5–12, eight detents of equal width (fully left = 5, fully
+right = 12):
 
-| 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| H1 | H2 | H3 | H2+H3 | H1+R | H2+R | H3+R | H1+H2+R | H2+H3+R | H1+H3+R | all+R | R only |
+| 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 |
+|---|---|---|---|---|---|---|---|
+| H1+R | H2+R | H3+R | H1+H2+R | H2+H3+R | H1+H3+R | all+R | R only |
 
-In modes 1–4 the spring is out of the circuit, so VERB does nothing there.
+Magnetic's modes 1–4 (H1, H2, H3, H2+H3 with the spring out of the circuit)
+are left off the knob: they are modes 5, 6, 7 and 9 with VERB at zero, and
+leaving them off gives each mode twice the travel.
 Magnetic's L/R head swaps (ping-pong on stereo input) and its ±404-sample head
 offsets in modes 2, 6 and 7 are all kept. Turning or CV-ing the selector morphs
 between modes in about 15 ms, with no clicks.
+
+**Feedback taming** (panel additions, not in Magnetic):
+- *Knob scaling.* Where Magnetic's loop tips into endless repeats depends on
+  Style, Mode and Character (anywhere from about 50 % to 96 % of the knob).
+  `kTip` in `TarabTapeDelay.cpp` holds the measured tipping point per Style
+  and Mode, scaled for Character, so the tip always sits at 85 % of the knob.
+  The top of the knob is 125 % of the tip.
+- *Thinning.* Each pass through the loop goes through a one-pole low cut at
+  120 Hz and high cut at 7 kHz (`kThinHpHz`, `kThinLpHz` in
+  `magnetic_tape.h`), so repeats get thinner instead of piling up low-end
+  mud. It's off in Hold, so held loops don't degrade.
 
 **Styles** each change four things together:
 - the trap-filter topology
