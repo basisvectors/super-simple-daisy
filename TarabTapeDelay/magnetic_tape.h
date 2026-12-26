@@ -73,6 +73,7 @@ struct TapeParams
     int   style     = STYLE_201;
     bool  hold      = false;
     bool  reverse   = false;
+    bool  cross     = false; /**< Magnetic's L/R head swaps; false = dual mono */
 };
 
 class MagneticTape
@@ -210,6 +211,8 @@ class MagneticTape
 
         /* MODE SELECTOR -> per-source gains */
         ModeGains(p.mode, hold_, gLt_, gRt_);
+        if(!p.cross)
+            DualMono(gLt_, gRt_);
     }
 
     /** One stereo sample. flutter_ms = FlutterSource output (gen in3). */
@@ -534,6 +537,29 @@ class MagneticTape
 
     /** gen 'matt's Mode Selectors', as per-source gain tables, including
      *  the hscale() rescaling Hold applies to the summed modes */
+    /** Panel change: Magnetic's modes play some right-tape heads on the
+     *  left output and vice versa (ping-pong). Move every such gain to the
+     *  same head on the output's own tape channel, so the left output only
+     *  ever hears the left tape (and its own feedback), same for right.
+     *  kCh = the tape channel each source reads (ch[] in Process; TH3L and
+     *  TH3R read the opposite tape in gen, hence 4 <-> 5). */
+    static void DualMono(float* gL, float* gR)
+    {
+        static const int kCh[kSrc]   = {0, 1, 0, 1, 1, 0, 1, 0, 1};
+        static const int kTwin[kSrc] = {1, 0, 3, 2, 5, 4, 7, 6, 5};
+        float            l[kSrc] = {}, r[kSrc] = {};
+        for(int i = 0; i < kSrc; i++)
+        {
+            l[kCh[i] == 0 ? i : kTwin[i]] += gL[i];
+            r[kCh[i] == 1 ? i : kTwin[i]] += gR[i];
+        }
+        for(int i = 0; i < kSrc; i++)
+        {
+            gL[i] = l[i];
+            gR[i] = r[i];
+        }
+    }
+
     static void ModeGains(int mode, bool hold, float* gL, float* gR)
     {
         for(int i = 0; i < kSrc; i++)

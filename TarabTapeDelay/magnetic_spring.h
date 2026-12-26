@@ -112,13 +112,17 @@ class SpringTank
         else if(fade_ < 1.f)
             fade_ = fminf(fade_ + kFadeK, 1.f);
 
-        float x = in_lp_.Lp(in_hp_.Hp((inL + inR) * 0.5f));
+        /* dual mono (panel change): the left input drives the left pair
+         * of springs and the right input the right pair, so nothing
+         * crosses between channels (Magnetic summed L+R into all four) */
+        float xin[2] = {in_lp_[0].Lp(in_hp_[0].Hp(inL)),
+                        in_lp_[1].Lp(in_hp_[1].Hp(inR))};
 
         float y[kLines];
         const int K = v_.K;
         for(int s = 0; s < kLines; s++)
         {
-            float v = x + fb_[s];
+            float v = xin[s >> 1] + fb_[s];
             /* dispersion: stretched allpass chain */
             float* bank = &ap_[s][0][0];
             for(int k = 0; k < v_.n_ap; k++)
@@ -193,8 +197,11 @@ class SpringTank
             dchp_[s].SetFreq(40.f, sr_);
         }
         modsamp_ = v_.mod_ms * sr_ * 0.001f;
-        in_hp_.SetFreq(v_.hp_hz, sr_);
-        in_lp_.SetFreq(fminf(v_.lp_hz * 1.2f, 0.45f * sr_), sr_);
+        for(int c = 0; c < 2; c++)
+        {
+            in_hp_[c].SetFreq(v_.hp_hz, sr_);
+            in_lp_[c].SetFreq(fminf(v_.lp_hz * 1.2f, 0.45f * sr_), sr_);
+        }
     }
 
     static constexpr float kFadeK = 1.f / 960.f; /* 20 ms @ 48k */
@@ -209,7 +216,7 @@ class SpringTank
     int       wp_ = 0, ki_ = 0;
     float     fb_[kLines] = {}, g_[kLines] = {}, tsamp_[kLines] = {};
     float     mph_[kLines] = {}, mrate_[kLines] = {}, modsamp_ = 0.f;
-    PoleZero6 lp_[kLines], in_hp_, in_lp_;
+    PoleZero6 lp_[kLines], in_hp_[2], in_lp_[2];
     AllPole6  dchp_[kLines];
 };
 

@@ -71,7 +71,7 @@ class OutputStage
     void Init(float sr)
     {
         sr_ = sr;
-        SetParams(0.5f, 0.5f, 0.25f, 0.f, 0.5f, 0.615385f, false);
+        SetParams(0.5f, 1.f, 0.25f, 0.f, 0.5f, 0.615385f, false);
     }
 
     /** mix 0..1, width 0..1, character 0..1, bass dB (-15..15),
@@ -93,6 +93,11 @@ class OutputStage
         float w0 = width_ * 0.125f + 0.875f;
         wcos_    = cosf(w0 * kTwoPi);
         wsin_    = -sinf(w0 * kTwoPi);
+        if(width_ > 0.9999f) /* full width = exactly no crosstalk */
+        {
+            wcos_ = 1.f;
+            wsin_ = 0.f;
+        }
         poly_t_    = poly ? 1.f : 0.f;
         /* shelf corners move with Character (bqShelfCoeffs.js) */
         float c2   = character * character;
@@ -171,7 +176,7 @@ class OutputStage
 
   private:
     float     sr_ = 48000.f;
-    float     mix_ = 0.5f, width_ = 0.5f, wcos_ = 0.9239f, wsin_ = 0.3827f;
+    float     mix_ = 0.5f, width_ = 1.f, wcos_ = 1.f, wsin_ = 0.f;
     float     biq_comp_ = 1.f, biq_comp_t_ = 1.f, comp_ = 1.f, comp_t_ = 1.f;
     float     inten_ = 1.f, inten_t_ = 1.f, poly_ = 0.f, poly_t_ = 0.f;
     RSmooth   mix_rs_;

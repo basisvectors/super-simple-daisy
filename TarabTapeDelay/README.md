@@ -9,17 +9,34 @@ by side.
 
 This is a separate firmware from TissdDelay. TissdDelay is not modified.
 
-## Signal flow (Magnetic's 'Parallel' routing)
+## Signal flow (series: input -> tape -> spring -> out, dual mono)
 
 ```
-in ─> PreAmps ─dry───────────────────────────────────────────┐
-         │                                                   │
-         ├─wet─> TAPE  (+ hiss) ── 3 heads ─> MODE SELECTOR ─┤
-         │                                                   ├─> OutputStage ─> out
-         └─wet─> SPRING (+ hiss) ────────────────────────────┘   (width, bass/treble,
-FlutterSource ─> tape heads, hiss wobble                         mix, final sat)
+in ─> PreAmps ─dry──────────────────────────────────────────────────┐
+         │                                                          │
+         ├─wet─> TAPE (+ hiss) ── 3 heads ─> MODE SELECTOR ─ echoes ─┤
+         │                                              │           ├─> OutputStage ─> out
+         └─wet──────────────────────────────────────────┴─> SPRING ─┘   (bass, DJ filter,
+FlutterSource ─> tape heads, hiss wobble                                 mix, final sat)
 NoiseSource   ─> tape input, spring input
 ```
+
+The spring hears the input **and the echoes**, so the repeats are reverbed
+too. In Magnetic it sat in parallel and only heard the input.
+
+**Left and right never mix.** Every stage is dual mono: the left input only
+reaches the left output, and the right only the right.
+- *Spring:* two springs feed the left output and two the right. Magnetic
+  summed L+R into all four.
+- *Heads:* Magnetic's modes 6, 8, 9 and 11 play right-tape heads on the left
+  output and vice versa (ping-pong). `DualMono()` in `magnetic_tape.h` moves
+  each of those to the same head on the output's own tape channel, so each
+  side's feedback loop stays on its own side.
+- *Width:* fixed at 100 %, which is exactly no crosstalk. Magnetic's 50 %
+  default blended about 38 % of each side into the other.
+
+`MachineParams::cross = true` and `width = 0.5` bring back Magnetic's
+cross-fed stereo; nothing on the panel sets them yet.
 
 ## Panel
 
@@ -47,8 +64,8 @@ right = 12):
 Magnetic's modes 1–4 (H1, H2, H3, H2+H3 with the spring out of the circuit)
 are left off the knob: they are modes 5, 6, 7 and 9 with VERB at zero, and
 leaving them off gives each mode twice the travel.
-Magnetic's L/R head swaps (ping-pong on stereo input) and its ±404-sample head
-offsets in modes 2, 6 and 7 are all kept. Turning or CV-ing the selector morphs
+The ±404-sample head offsets in modes 6 and 7 are kept, each on its own
+channel. Turning or CV-ing the selector morphs
 between modes in about 15 ms, with no clicks.
 
 **Feedback taming** (panel additions, not in Magnetic):
@@ -132,7 +149,8 @@ between modes in about 15 ms, with no clicks.
   at 1.167, the only Hold sum above unity. The host test showed held loops
   creeping up about 0.6 dB/s, so it is normalised to unity here.
 - **Fixed settings.** Processing quality is fixed at '1x' (Magnetic's default),
-  reverb routing at 'Parallel', and width at 50 % (Magnetic default). The
+  reverb routing is series (input + echoes into the spring, a panel change),
+  and width is 100 % (no crosstalk; Magnetic's default is 50 %). The
   bass-management curve and the shelf-gain compensation follow the Max patch
   approximately.
 

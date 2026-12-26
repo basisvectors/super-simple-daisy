@@ -318,7 +318,7 @@ pre {
 <!-- ============================================================ MODES -->
 <section id="modes" aria-labelledby="h-modes">
   <h2 id="h-modes">Mode selector (size)</h2>
-  <p>The same 12 positions as the RE-201. Head 1 sits at the repeat time D, heads 2 and 3 at 2D and 3D on the same tape. Turning the knob, or sweeping it with CV, morphs between modes in about 15 ms with no click.</p>
+  <p>The RE-201's 12 positions; the knob covers 5–12 in 8 equal steps (1–4 are 5, 6, 7 and 9 with the spring off). Head 1 sits at the repeat time D, heads 2 and 3 at 2D and 3D on the same tape. Turning the knob, or sweeping it with CV, morphs between modes in about 15 ms with no click.</p>
   <div class="card mode-grid">
     <svg class="dial" id="dial" viewBox="0 0 260 260" role="img" aria-label="Mode selector dial; pick a position to see which heads play"></svg>
     <div style="display:grid; gap:16px;">
@@ -421,7 +421,7 @@ pre {
         <path class="wire" d="M894 152 H930" marker-end="url(#ar)"/>
       </svg>
     </div>
-    <figcaption>Magnetic's default "Parallel" routing: the preamp's wet output feeds the tape and the spring side by side, and the hiss model is mixed into both. Only the tape loop recirculates.</figcaption>
+    <figcaption>Magnetic's "Parallel" routing, as drawn here, fed the spring only the input. The panel now runs in series: the spring hears the input and the echoes, so repeats are reverbed too. Every stage is dual mono: left never reaches the right output, and right never reaches the left. Only the tape loop recirculates.</figcaption>
   </figure>
 </section>
 
@@ -626,7 +626,7 @@ make program-dfu   # hold BOOT, tap RESET, release BOOT</pre><button type="butto
     1: "Spring out of the circuit: verb does nothing in modes 1–4.",
     2: "The right channel's head 2 plays 404 samples early, as in Magnetic. Verb does nothing in modes 1–4.",
     3: "Head 3 alone: repeats every 3D. Verb does nothing in modes 1–4.",
-    4: "Heads 2 and 3 cross-fed between L and R, the classic ping-pong. Verb does nothing in modes 1–4.",
+    4: "Heads 2 and 3. Magnetic cross-feeds them between L and R; the panel keeps each side on its own tape. Verb does nothing in modes 1–4.",
     5: "Magnetic's default.",
     6: "The right channel's head 2 plays 404 samples late, as in Magnetic.",
     7: "Head 3's right channel plays 404 samples early, as in Magnetic.",

@@ -44,7 +44,8 @@ struct MachineParams
     float noise     = 50.f;      /**< Noise dial 0..100 */
     float bass_db   = 0.f;
     float filter    = 0.5f; /**< DJ filter 0..1, 0.5 = off (panel addition) */
-    float width     = 0.5f;
+    float width     = 1.f; /**< 1 = L/R kept apart (Magnetic: 0.5 blends) */
+    bool  cross     = false; /**< Magnetic's L/R head swaps; false = dual mono */
     int   spring    = SPRING_DUB;
     bool  hold      = false;
     bool  reverse   = false;
@@ -100,6 +101,7 @@ class MagneticMachine
         tp.style     = p.style;
         tp.hold      = p.hold;
         tp.reverse   = p.reverse;
+        tp.cross     = p.cross;
         tape_->SetParams(tp, n);
 
         /* --- noise & flutter profiles (NoiseAndWowProfiles) -------------- */
@@ -145,12 +147,18 @@ class MagneticMachine
         float eL, eR;
         tape_->Process(wet[0] + to_echo, wet[1] + to_echo, flutter, eL, eR);
 
-        float rL, rR;
-        spring_.Process(wet[0] + to_spring, wet[1] + to_spring, rL, rR);
-
         echo_g_ += (echo_t_ - echo_g_) * ramp_k_;
         rvb_g_ += (rvb_t_ - rvb_g_) * ramp_k_;
-        float mixed[2] = {eL * echo_g_ + rL * rvb_g_, eR * echo_g_ + rR * rvb_g_};
+        eL *= echo_g_;
+        eR *= echo_g_;
+
+        /* SERIES (panel change): the spring hears the input AND the
+         * echoes, input -> tape -> spring -> out. In Magnetic it sat in
+         * parallel and only heard the input, so the repeats were dry. */
+        float rL, rR;
+        spring_.Process(wet[0] + eL + to_spring, wet[1] + eR + to_spring, rL, rR);
+
+        float mixed[2] = {eL + rL * rvb_g_, eR + rR * rvb_g_};
         float o[2];
         out_.Process(dry, mixed, o);
         outL = o[0];

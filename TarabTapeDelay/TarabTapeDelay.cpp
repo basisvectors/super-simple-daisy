@@ -152,15 +152,17 @@ KnobBank bank;
  * the knob is rescaled so 0..85 % always decays (tails get longer and
  * longer towards 85 %) and only the last 15 % runs away, the same on every
  * setting. kTip = intensity where a quiet tail neither grows nor decays,
- * measured on the host (tools/: 300 ms, Character 25 %, loop thinning on),
+ * measured on the host (300 ms, Character 25 %, loop thinning on, dual
+ * mono, the louder channel; 1.0 = never tips, even at
+ * Magnetic's 130 %),
  * per Style (Lo-Fi, 201, Old, Dark: the STYLE_ order) and Mode 5..12. Character moves every
  * entry by the same factor (~1.06 at 0 %, 0.83 at 100 %). */
 constexpr float kTip[4][8] = {
     /*  5      6      7      8      9      10     11     12 */
-    {0.693f, 0.714f, 0.711f, 0.608f, 0.625f, 0.599f, 0.678f, 0.77f},
-    {0.803f, 0.828f, 0.823f, 0.747f, 0.875f, 0.696f, 0.963f, 0.77f},
-    {0.823f, 0.846f, 0.835f, 0.779f, 0.867f, 0.713f, 1.050f, 0.77f},
-    {0.877f, 0.898f, 0.884f, 0.765f, 0.782f, 0.767f, 0.859f, 0.77f},
+    {0.688f, 0.706f, 0.716f, 0.580f, 0.584f, 0.586f, 0.614f, 0.77f}, /* Lo-Fi */
+    {0.800f, 0.825f, 0.826f, 1.000f, 0.841f, 0.680f, 1.000f, 0.77f}, /* 201 */
+    {0.821f, 0.841f, 0.840f, 1.000f, 0.822f, 0.692f, 1.000f, 0.77f}, /* Old */
+    {0.872f, 0.889f, 0.885f, 0.729f, 0.729f, 0.744f, 0.771f, 0.77f}, /* Dark */
 };
 constexpr float kFbTipKnob = 0.85f;  /* knob position of the tipping point */
 constexpr float kFbBelow   = 0.975f; /* loop gain reached just below it */
